@@ -203,7 +203,7 @@ const scene = () => ({
   clock: S.clock,
   selected: S.selected,
   moving: S.moving,
-  merge: S.merge ? { picks: S.merge.picks, candidates: new Set(core.mergeGroups(S.game).flatMap((g) => g.uids)) } : null,
+  merge: S.merge ? { picks: S.merge.picks, candidates: new Set(core.mergeGroups(S.game).flatMap((g) => g.uids)), fresh: S.merge.fresh } : null,
   effects: S.effects,
   fx: S.fx,
   reduced: motion.matches,
@@ -714,6 +714,7 @@ function confirmMerge(uids = S.merge?.picks) {
   S.focusSlot = unit.slot;
   if (S.merge) {
     S.merge.picks = [];
+    S.merge.fresh = unit.uid; // 방금 얻은 유닛은 흐리게 하지 않는다
     if (!core.mergeGroups(S.game).length) S.merge = null; // 더 조합할 묶음이 없으면 닫는다
   }
   save();

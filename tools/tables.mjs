@@ -56,9 +56,9 @@ for (const { key, ends, clears } of summary) {
 }
 
 console.log('\n## 라운드 표\n');
-console.log(`| 라운드 | 적 | 체력 | 방어력 | 대장 체력 | 넘긴 판: 뽑기만 | 넘긴 판: 뽑기와 조합 | 넘긴 판: 조합과 강화 |`);
-console.log('| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |');
+console.log('| 라운드 | 적 | 체력 | 넘긴 판: 뽑기만 | 넘긴 판: 뽑기와 조합 | 넘긴 판: 조합과 강화 |');
+console.log('| ---: | --- | ---: | ---: | ---: | ---: |');
 for (let r = 1; r <= TOTAL_ROUNDS; r += 1) {
   const s = roundSetup(r);
-  console.log(`| ${r} | ${s.name} | ${s.hp} | ${s.armor || '-'} | ${s.boss ? s.boss.hp : '-'} | ${pct(passed.draw[r] / games)} | ${pct(passed.merge[r] / games)} | ${pct(passed.both[r] / games)} |`);
+  console.log(`| ${r} | ${s.name} | ${s.hp} | ${pct(passed.draw[r] / games)} | ${pct(passed.merge[r] / games)} | ${pct(passed.both[r] / games)} |`);
 }

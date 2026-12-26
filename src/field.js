@@ -233,7 +233,7 @@ export function createField(canvas) {
           dy = fx.ky * k * c * 0.07 - c * 0.03 * k;
         }
       }
-      const dim = candidates && !candidates.has(u.uid);
+      const dim = candidates && !candidates.has(u.uid) && scene.merge.fresh !== u.uid;
       const picked = picks && picks.includes(u.uid);
       if (candidates && candidates.has(u.uid) && !picked) {
         foot(u.slot, 1.12);

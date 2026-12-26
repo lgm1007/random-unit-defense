@@ -498,6 +498,27 @@ try {
       return window.messages;
     `);
     console.log(`메시지: ${messages.join(' → ')}`);
+    // 화면 밖으로 나가면 멈추고 다시 보이면 잇는지
+    const pause = await b.run(`
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const api = document.getElementById('game').contentWindow.randomUnitDefense;
+      const front = () => Math.max(0, ...api.enemies.map((e) => e.dist));
+      api.drawAll(); api.startRound();
+      await wait(1500);
+      const moving = front();
+      window.scrollTo(0, document.body.scrollHeight);
+      await wait(500);
+      const a = front();
+      await wait(1000);
+      const c = front();
+      window.scrollTo(0, 0);
+      await wait(1200);
+      const d = front();
+      return { moving, a, c, d };
+    `);
+    const pauseOk = pause.moving > 0 && pause.a === pause.c && pause.d > pause.c;
+    if (!pauseOk) bad += 1;
+    console.log(`${pauseOk ? '정상' : '확인'}  iframe 이 화면 밖으로 나가면 멈추고 다시 보이면 잇는다  (맨 앞 적의 위치 ${pause.a} → ${pause.c} → ${pause.d})`);
     const outside = b.requests.filter((u) => !u.startsWith(BASE) && !u.startsWith('data:') && !u.startsWith('about:'));
     console.log(`바깥으로 나간 요청: ${outside.length ? outside.join(', ') : '없음'}`);
     console.log(`콘솔 오류와 경고: ${b.errors.length ? b.errors.join(' | ') : '없음'}`);
