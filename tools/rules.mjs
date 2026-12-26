@@ -1,0 +1,157 @@
+// 사용자가 정한 규칙이 계산 코드에서 지켜지는지 Node 에서 확인한다.
+// 사용: node tools/rules.mjs
+import { LIVES, ENEMIES_PER_ROUND, FIRST_DRAWS, MERGE_COUNT, TOTAL_ROUNDS, PATH_DIRECTIONS, DRAWS_PER_ROUND } from '../src/config.js';
+import { UNIT_LIST, GRADES, FAMILIES } from '../src/units.js';
+import { SEGMENTS, PATH_CELLS, SLOTS } from '../src/path.js';
+import { roundSetup } from '../src/rounds.js';
+import * as core from '../src/core.js';
+
+let bad = 0;
+function check(name, ok, note = '') {
+  if (!ok) bad += 1;
+  console.log(`${ok ? '정상' : '확인'}  ${name}${note ? `  (${note})` : ''}`);
+}
+
+// 길: 오른쪽, 위, 왼쪽, 아래, 왼쪽, 위. 화면에서는 y 가 아래로 커진다.
+const dirName = (s) => (s.dx > 0 ? '오른쪽' : s.dx < 0 ? '왼쪽' : s.dy < 0 ? '위' : '아래');
+const dirs = SEGMENTS.map(dirName);
+check('길이 오른쪽, 위, 왼쪽, 아래, 왼쪽, 위 순서로 꺾인다', dirs.join() === ['오른쪽', '위', '왼쪽', '아래', '왼쪽', '위'].join() && dirs.join() === PATH_DIRECTIONS.join(), dirs.join(' → '));
+
+// 구간끼리 겹치거나 가로지르지 않는다: 이웃한 구간은 꺾이는 점 하나만, 나머지는 한 점도 함께 쓰지 않는다.
+const points = (s) => {
+  const list = [];
+  for (let t = 0; t <= s.len * 2; t += 1) list.push(`${s.x0 + (s.dx * t) / 2},${s.y0 + (s.dy * t) / 2}`);
+  return list;
+};
+let clean = true;
+for (let i = 0; i < SEGMENTS.length; i += 1) {
+  for (let j = i + 1; j < SEGMENTS.length; j += 1) {
+    const a = new Set(points(SEGMENTS[i]));
+    const shared = points(SEGMENTS[j]).filter((p) => a.has(p)).length;
+    if (shared !== (j === i + 1 ? 1 : 0)) clean = false;
+  }
+}
+check('여섯 구간이 서로 겹치거나 가로지르지 않는다', clean, `구간 길이 ${SEGMENTS.map((s) => s.len).join(', ')}칸`);
+check('길이 아닌 칸은 모두 유닛 자리다', SLOTS.length + PATH_CELLS.size === 12 * 7, `자리 ${SLOTS.length}곳`);
+
+// 유닛
+check('등급이 일반, 레어, 에픽, 유니크, 레전드 다섯 단계다', GRADES.map((g) => g.name).join() === '일반,레어,에픽,유니크,레전드');
+check('계열이 정령형, 짐승형, 기계형 세 가지다', FAMILIES.map((f) => f.name).join() === '정령형,짐승형,기계형');
+check('유닛이 모두 45종이고 이름이 겹치지 않는다', UNIT_LIST.length === 45 && new Set(UNIT_LIST.map((u) => u.name)).size === 45 && new Set(UNIT_LIST.map((u) => u.id)).size === 45);
+check('등급마다 9종이고 계열마다 3종씩이다', GRADES.every((_, g) => UNIT_LIST.filter((u) => u.grade === g).length === 9 && FAMILIES.every((f) => UNIT_LIST.filter((u) => u.grade === g && u.family === f.id).length === 3)));
+
+// 진행
+check(`목숨이 ${LIVES}개다`, LIVES === 5 && core.createGame(1).lives === 5);
+const counts = [];
+for (let r = 1; r <= TOTAL_ROUNDS; r += 1) counts.push(roundSetup(r).count);
+check('라운드마다 적이 20마리 온다', ENEMIES_PER_ROUND === 20 && counts.every((n) => n === 20));
+
+const game = core.createGame(42);
+check(`첫 라운드에 뽑기가 ${FIRST_DRAWS}번 있다`, FIRST_DRAWS === 5 && game.draws === 5 && game.round === 1);
+const drawn = [];
+while (core.canDraw(game)) drawn.push(core.defOf(core.drawUnit(game)));
+check('첫 라운드에 뽑은 다섯은 모두 일반 등급이다', drawn.length === 5 && drawn.every((d) => d.grade === 0));
+check('여섯 번째는 뽑을 수 없다', core.drawUnit(game) === null);
+
+// 뽑기는 일반 9종에서 고르게 나온다
+const tally = new Map();
+const many = core.createGame(7);
+many.draws = 9000;
+for (let i = 0; i < 9000; i += 1) {
+  const u = core.drawUnit(many);
+  tally.set(u.id, (tally.get(u.id) ?? 0) + 1);
+  many.units = [];
+}
+const spread = [...tally.values()];
+check('뽑기는 일반 9종 가운데 무작위다', tally.size === 9 && Math.min(...spread) > 850 && Math.max(...spread) < 1150, `9000번에 ${Math.min(...spread)}~${Math.max(...spread)}번씩`);
+
+// 조합
+const lab = core.createGame(3);
+const put = (id) => {
+  const free = core.freeSlots(lab);
+  lab.units.push({ uid: lab.nextUid, id, slot: free[0], cd: 0, haste: 0 });
+  lab.nextUid += 1;
+  return lab.units[lab.units.length - 1].uid;
+};
+const a = put('flame-1');
+const b = put('frost-1');
+const c = put('storm-1');
+const d = put('claw-1');
+const e = put('flame-2');
+check('같은 등급, 같은 계열 3마리가 조합 묶음이 된다', core.mergeGroups(lab).length === 1 && core.mergeGroups(lab)[0].uids.length === 3);
+check('계열이 다르면 조합할 수 없다', !core.canMerge(lab, [a, b, d]));
+check('등급이 다르면 조합할 수 없다', !core.canMerge(lab, [a, b, e]));
+check(`${MERGE_COUNT}마리가 아니면 조합할 수 없다`, !core.canMerge(lab, [a, b]) && !core.canMerge(lab, [a, a, b]));
+const made = core.mergeUnits(lab, [a, b, c]);
+check('조합하면 재료 3마리가 사라지고 다음 등급 1마리가 생긴다', !!made && core.defOf(made).grade === 1 && lab.units.length === 3 && ![a, b, c].some((uid) => core.unitById(lab, uid)));
+
+// 조합 결과는 다음 등급 9종 가운데 무작위다
+const results = new Set();
+for (let seed = 1; seed <= 300; seed += 1) {
+  const g = core.createGame(seed);
+  for (const id of ['claw-2', 'venom-2', 'horn-2']) {
+    g.units.push({ uid: g.nextUid, id, slot: core.freeSlots(g)[0], cd: 0, haste: 0 });
+    g.nextUid += 1;
+  }
+  results.add(core.mergeUnits(g, g.units.map((u) => u.uid)).id);
+}
+check('조합 결과는 다음 등급 9종 가운데 무작위다', results.size === 9 && [...results].every((id) => id.endsWith('-3')), `씨앗 300개에서 ${results.size}종`);
+
+const top = core.createGame(5);
+for (const id of ['flame-5', 'frost-5', 'storm-5']) {
+  top.units.push({ uid: top.nextUid, id, slot: core.freeSlots(top)[0], cd: 0, haste: 0 });
+  top.nextUid += 1;
+}
+check('레전드는 조합하지 않는다', core.mergeGroups(top).length === 0 && !core.canMerge(top, top.units.map((u) => u.uid)));
+
+const same = core.createGame(5, { mergeRule: 'same' });
+for (const id of ['flame-1', 'flame-1', 'frost-1', 'flame-1']) {
+  same.units.push({ uid: same.nextUid, id, slot: core.freeSlots(same)[0], cd: 0, haste: 0 });
+  same.nextUid += 1;
+}
+check("조합 규칙을 'same' 으로 바꾸면 같은 유닛 3마리만 묶인다", core.mergeGroups(same).length === 1 && core.mergeGroups(same)[0].uids.length === 3 && !core.canMerge(same, [1, 2, 3]) && core.canMerge(same, [1, 2, 4]));
+
+// 골드와 강화
+const fight = core.createGame(11);
+while (core.canDraw(fight)) core.drawUnit(fight);
+core.startWave(fight);
+for (let i = 0; i < 20000 && fight.phase === 'wave'; i += 1) core.step(fight, 1 / 3);
+check('적을 처치하면 골드를 얻는다', fight.gold === fight.totals.kills && fight.gold > 0, `1라운드에서 ${fight.gold}골드`);
+check(`라운드가 끝나면 다음 라운드가 되고 뽑기 ${DRAWS_PER_ROUND}번을 받는다`, fight.phase === 'prep' && fight.round === 2 && fight.draws === DRAWS_PER_ROUND);
+const unit = fight.units[0];
+const family = core.defOf(unit).family;
+const before = core.attackOf(fight, unit);
+const gold = fight.gold;
+check('골드로 계열을 강화하면 그 계열의 공격력이 오른다', core.upgrade(fight, family) && core.attackOf(fight, unit) > before && fight.gold < gold);
+const others = FAMILIES.filter((f) => f.id !== family).map((f) => core.boostOf(fight, f.id));
+check('다른 계열은 그대로다', others.every((v) => v === 1));
+
+// 게임 오버
+const lose = core.createGame(13);
+core.startWave(lose); // 유닛 없이 시작
+let leaksAtOver = 0;
+for (let i = 0; i < 20000 && lose.phase === 'wave'; i += 1) core.step(lose, 1 / 3);
+leaksAtOver = lose.totals.leaks;
+check('적 5마리가 길 끝을 통과하면 게임 오버다', lose.phase === 'over' && leaksAtOver === 5 && lose.lives === 0);
+check('게임 오버 뒤에는 뽑기도 강화도 되지 않는다', !core.canDraw(lose) && !core.canUpgrade(lose, 'spirit'));
+check('새 게임은 1라운드, 목숨 5, 유닛 없음에서 시작한다', (() => {
+  const g = core.createGame(14);
+  return g.round === 1 && g.lives === 5 && g.units.length === 0 && g.gold === 0;
+})());
+
+// 같은 씨앗이면 같은 결과
+const run = (seed) => {
+  const g = core.createGame(seed);
+  while (core.canDraw(g)) core.drawUnit(g);
+  core.startWave(g);
+  for (let i = 0; i < 20000 && g.phase === 'wave'; i += 1) core.step(g, 1 / 60);
+  return JSON.stringify([g.units.map((u) => u.id), g.gold, g.lives, g.time.toFixed(3)]);
+};
+check('같은 씨앗이면 뽑기와 전투 결과가 같다', run(99) === run(99) && run(99) !== run(100));
+
+// 저장하고 되살리기
+const saved = core.restore(JSON.parse(JSON.stringify(core.snapshot(fight))));
+check('준비 단계의 상태를 저장했다가 되살릴 수 있다', !!saved && saved.round === fight.round && saved.gold === fight.gold && saved.units.length === fight.units.length && saved.upgrades[family] === 1 && saved.rngDraw === fight.rngDraw);
+
+console.log(bad ? `확인할 곳 ${bad}군데` : '모두 정상');
+process.exit(bad ? 1 : 0);

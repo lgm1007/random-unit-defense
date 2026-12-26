@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>iframe 확인</title>
+    <style>
+      body { margin: 0; padding: 16px; font: 14px system-ui, sans-serif; color: #ddd; background: #111; min-height: 200vh; }
+      iframe { display: block; width: min(100%, 1118px); aspect-ratio: 16 / 9; border: 0; }
+      pre { white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <p>iframe 으로 넣었을 때의 메시지를 확인하는 화면. <span id="round">라운드 ?</span></p>
+    <iframe id="game" src="../index.html" title="랜덤 유닛 디펜스"></iframe>
+    <pre id="log"></pre>
+    <script>
+      const frame = document.getElementById('game');
+      const query = new URLSearchParams(location.search).get('game');
+      if (query) frame.src = `../index.html?${query}`;
+      window.messages = [];
+      window.addEventListener('message', (event) => {
+        if (event.source !== frame.contentWindow) return;
+        const { type, value } = event.data ?? {};
+        window.messages.push(`${type} ${value}`);
+        document.getElementById('log').textContent = window.messages.join('\n');
+        if (type === 'random-unit-defense:ready' || type === 'random-unit-defense:change') document.getElementById('round').textContent = `라운드 ${value}`;
+      });
+    </script>
+  </body>
+</html>

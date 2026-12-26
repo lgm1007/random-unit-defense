@@ -1,0 +1,141 @@
+// 유닛 45종. 등급 다섯 단계 × 계열 셋 × 계열마다 세 갈래.
+// 한 갈래는 같은 특성을 등급이 오를수록 세게 쓴다(불씨 → 도깨비불 → 불기둥 → 용암 정령 → 태양의 화신).
+
+// 등급. power 는 일반 등급 하나를 1로 본 세기다. 세 마리를 조합하면 3이 아니라 3.6이 되므로 조합할수록 이득이다.
+export const GRADES = [
+  { id: 'common', name: '일반', power: 1, color: '#b8c2cc' },
+  { id: 'rare', name: '레어', power: 3.6, color: '#4aa8ff' },
+  { id: 'epic', name: '에픽', power: 13, color: '#b97aff' },
+  { id: 'unique', name: '유니크', power: 47, color: '#ffb52e' },
+  { id: 'legend', name: '레전드', power: 170, color: '#ff5d73' },
+];
+
+export const FAMILIES = [
+  { id: 'spirit', name: '정령형', color: '#58c7d8', note: '사거리 보통. 여러 적을 한꺼번에 다룬다' },
+  { id: 'beast', name: '짐승형', color: '#e0935a', note: '사거리가 짧고 한 마리에게 세다' },
+  { id: 'machine', name: '기계형', color: '#9fb0c8', note: '사거리가 길다' },
+];
+
+const BASE_DPS = 10; // 일반 등급의 기준 초당 피해
+
+// 갈래. share 는 기준 초당 피해 가운데 이 갈래가 직접 주는 몫이고, 나머지는 특성이 채운다.
+const LINES = [
+  {
+    key: 'flame', family: 'spirit', label: '불꽃', kind: 'splash', share: 0.5, interval: 1.3, range: 2.3,
+    names: ['불씨', '도깨비불', '불기둥', '용암 정령', '태양의 화신'],
+    radius: [1.25, 1.35, 1.5, 1.7, 2.0], ratio: 0.6,
+  },
+  {
+    key: 'frost', family: 'spirit', label: '서리', kind: 'slow', share: 0.45, interval: 1.0, range: 2.3,
+    names: ['이슬', '서리꽃', '눈보라', '빙하 파수꾼', '겨울 군주'],
+    slow: [0.3, 0.34, 0.38, 0.42, 0.5], duration: 2, radius: [1.3, 1.4, 1.5, 1.7, 2.0],
+  },
+  {
+    key: 'storm', family: 'spirit', label: '번개', kind: 'chain', share: 0.42, interval: 1.1, range: 2.5,
+    names: ['정전기', '번갯불', '뇌운', '폭풍 술사', '천둥의 왕'],
+    jumps: [2, 2, 3, 3, 5], falloff: 0.7, reach: 1.8,
+  },
+  {
+    key: 'claw', family: 'beast', label: '발톱', kind: 'crit', share: 0.75, interval: 0.7, range: 1.6,
+    names: ['들고양이', '살쾡이', '은빛 늑대', '검은 표범', '백호'],
+    chance: [0.25, 0.28, 0.31, 0.35, 0.4], times: 2.5,
+  },
+  {
+    key: 'venom', family: 'beast', label: '독니', kind: 'poison', share: 0.3, interval: 1.2, range: 1.9,
+    names: ['풀개구리', '독두꺼비', '방울뱀', '붉은 전갈', '늪의 독룡'],
+    poison: 0.5, duration: 3,
+  },
+  {
+    key: 'horn', family: 'beast', label: '뿔', kind: 'stun', share: 1.0, interval: 1.5, range: 1.6,
+    names: ['산양', '멧돼지', '들소', '코뿔소', '태고의 매머드'],
+    chance: [0.2, 0.22, 0.25, 0.28, 0.35], duration: [0.6, 0.7, 0.8, 0.9, 1.1],
+  },
+  {
+    key: 'cannon', family: 'machine', label: '포', kind: 'pierce', share: 0.68, interval: 2.0, range: 3.6,
+    names: ['나사 총', '석궁 인형', '증기 대포', '철갑 포탑', '혜성포'],
+  },
+  {
+    key: 'rapid', family: 'machine', label: '연사', kind: 'rapid', share: 0.85, interval: 0.22, range: 2.8,
+    names: ['태엽 병정', '깡통 사수', '쌍발 포탑', '회전포', '강철 폭풍'],
+  },
+  {
+    key: 'tempo', family: 'machine', label: '박자', kind: 'aura', share: 0.3, interval: 1.0, range: 2.6,
+    names: ['태엽 종', '메트로놈', '괘종시계', '시계탑', '천문 시계'],
+    haste: [0.15, 0.18, 0.22, 0.28, 0.36],
+  },
+];
+
+export const TRAIT_NAMES = {
+  splash: '범위', slow: '감속', chain: '연쇄', crit: '치명타', poison: '중독', stun: '기절', pierce: '철갑', rapid: '연사', aura: '박자',
+};
+
+const pct = (v) => `${Math.round(v * 100)}%`;
+export const fmt = (v) => (v >= 10 ? String(Math.round(v)) : String(Math.round(v * 10) / 10));
+
+function describe(u) {
+  const t = u.trait;
+  switch (t.kind) {
+    case 'splash':
+      return `맞은 적 둘레 ${t.radius}칸 안의 적에게도 피해의 ${pct(t.ratio)}를 준다.`;
+    case 'slow':
+      return t.radius > 0
+        ? `맞은 적과 그 둘레 ${t.radius}칸 안의 적을 ${t.duration}초 동안 ${pct(t.slow)} 느리게 한다.`
+        : `맞은 적을 ${t.duration}초 동안 ${pct(t.slow)} 느리게 한다.`;
+    case 'chain':
+      return `가까운 적 ${t.jumps}마리에게 옮겨 간다. 옮겨 갈 때마다 피해가 ${pct(1 - t.falloff)} 줄어든다.`;
+    case 'crit':
+      return `${pct(t.chance)} 확률로 ${t.times}배의 피해를 준다.`;
+    case 'poison':
+      return `맞은 적은 ${t.duration}초 동안 1초마다 ${fmt(t.dps)}의 피해를 받는다. 방어력을 무시한다.`;
+    case 'stun':
+      return `${pct(t.chance)} 확률로 적을 ${t.duration}초 동안 멈춘다.`;
+    case 'pierce':
+      return '적의 방어력을 무시한다. 멀리 쏘고 느리게 쏜다.';
+    case 'rapid':
+      return '약한 탄을 빠르게 쏜다. 방어력이 있는 적에게는 약하다.';
+    case 'aura':
+      return `둘레 여덟 칸에 있는 유닛의 공격 속도를 ${pct(t.haste)} 올린다.`;
+    default:
+      return '';
+  }
+}
+
+function build() {
+  const list = [];
+  GRADES.forEach((grade, g) => {
+    for (const line of LINES) {
+      const dps = BASE_DPS * grade.power;
+      const raw = dps * line.share * line.interval;
+      const trait = { kind: line.kind };
+      if (line.kind === 'splash') Object.assign(trait, { radius: line.radius[g], ratio: line.ratio });
+      if (line.kind === 'slow') Object.assign(trait, { slow: line.slow[g], duration: line.duration, radius: line.radius[g] });
+      if (line.kind === 'chain') Object.assign(trait, { jumps: line.jumps[g], falloff: line.falloff, reach: line.reach });
+      if (line.kind === 'crit') Object.assign(trait, { chance: line.chance[g], times: line.times });
+      if (line.kind === 'poison') Object.assign(trait, { dps: Number(fmt(dps * line.poison)), duration: line.duration });
+      if (line.kind === 'stun') Object.assign(trait, { chance: line.chance[g], duration: line.duration[g] });
+      if (line.kind === 'aura') Object.assign(trait, { haste: line.haste[g] });
+      const unit = {
+        id: `${line.key}-${g + 1}`,
+        name: line.names[g],
+        line: line.key,
+        lineName: line.label,
+        family: line.family,
+        grade: g,
+        atk: Number(fmt(raw)),
+        interval: line.interval,
+        range: line.range,
+        trait,
+      };
+      unit.desc = describe(unit);
+      list.push(unit);
+    }
+  });
+  return list;
+}
+
+export const UNIT_LIST = build();
+export const UNITS = Object.fromEntries(UNIT_LIST.map((u) => [u.id, u]));
+export const LINE_KEYS = LINES.map((l) => l.key);
+export const unitsOfGrade = (g) => UNIT_LIST.filter((u) => u.grade === g);
+export const familyOf = (id) => FAMILIES.find((f) => f.id === id);
+export const familyIndex = (id) => FAMILIES.findIndex((f) => f.id === id);

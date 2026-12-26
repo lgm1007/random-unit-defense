@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#151926" />
+    <title>랜덤 유닛 디펜스</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="stage" id="stage" data-screen="title" data-layout="wide" aria-label="랜덤 유닛 디펜스. 유닛을 뽑고 조합해 길을 따라오는 적을 막는 게임">
+      <div class="frame" id="frame">
+        <header class="top">
+          <p class="top__round"><b id="top-round">라운드 1</b><span id="top-total"></span></p>
+          <p class="top__stat" id="top-lives" role="img" aria-label="목숨 5"></p>
+          <p class="top__stat top__gold"><i class="coin" aria-hidden="true"></i><span class="sr-only">골드</span><b id="top-gold">0</b></p>
+          <p class="top__stat top__enemies" id="top-enemies"></p>
+          <div class="top__buttons">
+            <div class="seg" role="group" aria-label="진행 속도">
+              <button type="button" class="btn btn--small" id="btn-speed-1" aria-pressed="true">1배</button>
+              <button type="button" class="btn btn--small" id="btn-speed-2" aria-pressed="false">2배</button>
+            </div>
+            <button type="button" class="btn btn--small" id="btn-pause" aria-pressed="false">멈춤</button>
+            <button type="button" class="btn btn--small" id="btn-book">도감</button>
+            <button type="button" class="btn btn--small" id="btn-help">도움말</button>
+            <button type="button" class="btn btn--small" id="btn-reset">처음부터</button>
+          </div>
+        </header>
+
+        <section class="field" id="field">
+          <canvas id="field-canvas" aria-hidden="true"></canvas>
+          <div class="cells" id="cells" role="group" aria-label="전장. 유닛이 서는 자리"></div>
+          <p class="toast" id="toast" hidden></p>
+        </section>
+
+        <section class="actions" id="actions" aria-label="행동">
+          <div class="actions__row" id="action-buttons">
+            <button type="button" class="btn btn--draw" id="btn-draw">뽑기<span class="badge" id="draw-count">5</span></button>
+            <button type="button" class="btn btn--ghost" id="btn-draw-all">모두 뽑기</button>
+            <button type="button" class="btn btn--merge" id="btn-merge" aria-pressed="false">조합</button>
+            <button type="button" class="btn btn--primary" id="btn-wave">라운드 시작</button>
+          </div>
+          <p class="hint" id="hint"></p>
+        </section>
+
+        <aside class="panel" id="panel">
+          <section class="card enemy" id="enemy-card" aria-label="이번 라운드의 적"></section>
+          <section class="card detail" id="detail-card" aria-label="유닛 정보"></section>
+          <section class="card upgrades" id="upgrade-card" aria-label="계열 강화"></section>
+        </aside>
+      </div>
+
+      <!-- 대기 화면. 스크립트가 늦게 떠도 제목은 바로 보인다. -->
+      <section class="title" id="screen-title">
+        <canvas class="title__back" id="title-canvas" aria-hidden="true"></canvas>
+        <div class="title__box">
+          <div class="title__row" id="title-row" aria-hidden="true"></div>
+          <h1 class="title__name">랜덤 유닛 디펜스</h1>
+          <p class="title__sub">유닛을 뽑고 조합해, 한 줄로 오는 적을 막는다</p>
+          <button type="button" class="btn btn--primary title__start" id="btn-start">시작</button>
+          <p class="title__note" id="title-note">유닛 45종 · 30라운드 · 목숨 5개</p>
+          <p class="title__small" id="title-small" hidden>화면이 작습니다. 넓은 화면에서 열어 주세요.<a id="title-open" href="./index.html" target="_blank" rel="noopener">새 창에서 열기</a></p>
+        </div>
+      </section>
+
+      <section class="over" id="screen-over" hidden aria-labelledby="over-title">
+        <div class="over__box">
+          <h2 class="over__title" id="over-title">게임 오버</h2>
+          <p class="over__text" id="over-text"></p>
+          <p class="over__best" id="over-best"></p>
+          <button type="button" class="btn btn--primary" id="btn-again">처음부터 다시</button>
+        </div>
+      </section>
+
+      <div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal__box" id="modal-box">
+          <h2 class="modal__title" id="modal-title"></h2>
+          <div class="modal__body" id="modal-body"></div>
+          <div class="modal__actions" id="modal-actions"></div>
+        </div>
+      </div>
+
+      <p class="sr-only" id="live" aria-live="polite"></p>
+    </main>
+    <noscript>
+      <p class="noscript">이 게임은 자바스크립트를 켜야 동작합니다.</p>
+    </noscript>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
