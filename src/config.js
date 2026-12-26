@@ -25,7 +25,6 @@ export const UPGRADE_STEP = 0.15; // 계열 강화 한 단계가 올리는 공�
 export const UPGRADE_MAX = 20;
 export const upgradeCost = (level) => 20 + 10 * level; // level 단계에서 다음 단계로 가는 값
 
-export const ARMOR_FLOOR = 0.35; // 방어력으로 줄어도 피해는 이 비율 아래로 내려가지 않는다
 export const TICK = 1 / 30; // 계산 한 번이 나아가는 시간(초). 화면 주사율과 무관하게 결과가 같다
 
 // ───── 전장

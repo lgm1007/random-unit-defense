@@ -295,10 +295,10 @@ try {
     await b.open('/index.html?seed=21');
     await b.run(`${API} api.hold(true); api.start(); api.auto(7, 'merge'); api.drawAll(); api.advance(1); const u = api.units.find((v) => v.family === 'spirit') ?? api.units[0]; api.upgrade(u.family); api.upgrade(u.family); api.select(u.uid); api.advance(0.15);`);
     await save('upgrade');
-    // 대장 라운드
-    await b.open('/index.html?seed=21&round=10');
-    await b.run(`${API} api.hold(true); api.start(); api.prepare('both'); api.select(null); api.advance(1); api.startRound(); api.advance(13.2); document.querySelector('#toast').hidden = true;`);
-    await save('boss');
+    // 뒤쪽 라운드: 조합과 강화를 거친 20라운드
+    await b.open('/index.html?seed=21&round=20');
+    await b.run(`${API} api.hold(true); api.start(); api.prepare('both'); api.select(null); api.advance(1); api.startRound(); api.advance(11.4); document.querySelector('#toast').hidden = true;`);
+    await save('late');
     // 게임 오버
     await b.open('/index.html?seed=21');
     await b.run(`${API} api.hold(true); api.start(); api.auto(31, 'draw');`);
@@ -324,10 +324,14 @@ try {
     await b.open(`/index.html?seed=${process.env.SEED ?? 21}`);
     const frames = [];
     let recording = true;
+    const keep = process.env.OUT; // 주면 그 폴더에 열 장마다 한 장씩 png 로도 남긴다
+    if (keep) mkdirSync(keep, { recursive: true });
     const record = (async () => {
       while (recording) {
         const t0 = Date.now();
-        frames.push(decodePng(await b.shot()).rgb);
+        const png = await b.shot();
+        if (keep && frames.length % 10 === 0) writeFileSync(join(keep, `frame-${String(frames.length).padStart(3, '0')}.png`), png);
+        frames.push(decodePng(png).rgb);
         await sleep(Math.max(0, 100 - (Date.now() - t0)));
       }
     })();

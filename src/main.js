@@ -172,11 +172,11 @@ function titleScene() {
   const units = TITLE_UNITS.map(([id, x, y], i) => ({ uid: i + 1, id, slot: y * COLS + x, cd: 0, haste: 0 }));
   const enemies = [];
   for (let i = 0; i < 14; i += 1) {
-    const e = { eid: i + 1, kind: 'normal', boss: false, hp: 100 - ((i * 37) % 60), maxHp: 100, dist: 2.2 + i * 1.5, slowT: 0, poisonT: 0, stunT: 0, armor: 0 };
+    const e = { eid: i + 1, look: 11, hp: 100 - ((i * 37) % 60), maxHp: 100, dist: 2.2 + i * 1.5, slowT: 0, poisonT: 0, stunT: 0 };
     pathAt(e.dist, e);
     enemies.push(e);
   }
-  return { game: { units, enemies, wave: { setup: { tier: 0 } } }, clock: 0, selected: null, merge: null, effects: [], fx: new Map(), reduced: true };
+  return { game: { units, enemies }, clock: 0, selected: null, merge: null, effects: [], fx: new Map(), reduced: true };
 }
 
 function paintTitle() {
@@ -207,7 +207,6 @@ const scene = () => ({
   effects: S.effects,
   fx: S.fx,
   reduced: motion.matches,
-  tier: roundSetup(S.game.round).tier,
 });
 
 function drawField() {
@@ -271,15 +270,11 @@ function renderActions() {
 function renderEnemy() {
   const g = S.game;
   const setup = roundSetup(g.round);
-  const stats = [`체력 ${setup.hp}`, `${ENEMIES_PER_ROUND}마리`];
-  if (setup.armor) stats.push(`방어력 ${setup.armor}`);
-  if (setup.boss) stats.push(`대장 체력 ${setup.boss.hp}`);
-  put($('#enemy-card'), 
-    enemyCanvas(setup.kind === 'boss' ? 'boss' : setup.kind, setup.tier, setup.kind === 'boss', 64),
+  put($('#enemy-card'),
+    enemyCanvas(setup.look, 64),
     h('div', {},
       h('p', { class: 'enemy__name', text: `${g.round}라운드 · ${setup.name}` }),
-      h('p', { class: 'enemy__stat', text: stats.join(' · ') }),
-      h('p', { class: 'enemy__note', text: setup.note }),
+      h('p', { class: 'enemy__stat', text: `${ENEMIES_PER_ROUND}마리 · 체력 ${setup.hp}` }),
     ),
   );
 }
@@ -466,8 +461,6 @@ function bornFx(unit) {
   popAt(unit.slot, GRADES[core.defOf(unit).grade].color);
 }
 
-const TONES = ['#c3b2f2', '#f2b2bb', '#a8e0d9'];
-
 // 계산이 내놓은 일을 화면에 옮긴다. 라운드가 바뀌거나 끝났으면 그 일을 돌려준다.
 function handle(events) {
   let hud = false;
@@ -483,8 +476,7 @@ function handle(events) {
       if (ev.stun && !reduced) addEffect({ type: 'text', x: ev.x1, y: ev.y1, text: '멈춤', color: '#fff0d0', size: 0.24, dur: 0.6 });
     } else if (ev.type === 'kill') {
       hud = true;
-      if (!reduced) addEffect({ type: 'puff', x: ev.x, y: ev.y, color: TONES[roundSetup(S.game.round).tier % TONES.length], size: ev.boss ? 1.8 : 1, dur: 0.35 });
-      if (ev.boss) addEffect({ type: 'text', x: ev.x, y: ev.y, text: `+${ev.gold}`, color: '#ffd45a', size: 0.34, dur: 0.9 });
+      if (!reduced) addEffect({ type: 'puff', x: ev.x, y: ev.y, color: roundSetup(S.game.round).color, size: 1, dur: 0.35 });
     } else if (ev.type === 'leak') {
       hud = true;
       addEffect({ type: 'leak', dur: 0.6 });
@@ -781,7 +773,7 @@ function startRound() {
   S.paused = false;
   const setup = roundSetup(S.game.round);
   toast(`${S.game.round}라운드 · ${setup.name}`);
-  say(`${S.game.round}라운드 시작. ${setup.name} ${ENEMIES_PER_ROUND}마리.`);
+  say(`${S.game.round}라운드 시작. ${setup.name} ${ENEMIES_PER_ROUND}마리, 체력 ${setup.hp}.`);
   renderAll();
   return true;
 }
@@ -824,7 +816,7 @@ function openHelp() {
       h('li', { text: `${mergeRuleText()}를 조합하면 다음 등급 유닛 1마리가 무작위로 나옵니다. 등급은 일반, 레어, 에픽, 유니크, 레전드 순서입니다.` }),
       h('li', { text: `적을 처치하면 골드를 얻고, 골드로 정령형, 짐승형, 기계형 가운데 한 계열의 공격력을 ${Math.round(UPGRADE_STEP * 100)}%씩 올립니다.` }),
       h('li', { text: '유닛은 뽑으면 알아서 자리를 잡습니다. 유닛을 누른 뒤 빈 자리를 누르면 옮기고, "자리 옮기기"를 누른 뒤 다른 유닛을 누르면 서로 바뀝니다.' }),
-      h('li', { text: '끝자리가 3, 7인 라운드는 빠른 적, 5, 8인 라운드는 단단한 적, 0인 라운드는 대장이 옵니다.' }),
+      h('li', { text: '적은 라운드마다 생김새가 다르고 라운드가 오를수록 체력이 늘어납니다. 그 밖의 차이는 없습니다.' }),
       h('li', { text: '뽑기, 조합, 강화, 자리 옮기기는 전투 중에도 할 수 있습니다.' }),
       h('li', { text: '키보드: D 뽑기, A 모두 뽑기, C 조합, R 라운드 시작, 1·2·3 계열 강화, M 자리 옮기기, P 멈춤, Esc 닫기. 전장 안에서는 방향키로 칸을 옮깁니다.' }),
       h('li', { text: testMode ? '지금은 진행이 저장되지 않습니다.' : '준비 단계의 진행은 이 브라우저에 저장됩니다.' }),
@@ -991,7 +983,7 @@ window.randomUnitDefense = {
       return { uid: u.uid, id: u.id, name: def.name, grade: gradeName(def.grade), family: def.family, slot: u.slot, x: cellX(u.slot), y: cellY(u.slot) };
     }) : [];
   },
-  get enemies() { return S.game ? S.game.enemies.map((e) => ({ hp: Math.round(e.hp * 10) / 10, dist: Math.round(e.dist * 100) / 100, x: e.x, y: e.y, boss: e.boss })) : []; },
+  get enemies() { return S.game ? S.game.enemies.map((e) => ({ hp: Math.round(e.hp * 10) / 10, dist: Math.round(e.dist * 100) / 100, x: e.x, y: e.y })) : []; },
   get remaining() { return S.game?.wave ? S.game.wave.toSpawn + S.game.enemies.length : 0; },
   get mergeGroups() { return S.game ? core.mergeGroups(S.game).map((g) => ({ key: g.key, label: groupLabel(g), uids: [...g.uids] })) : []; },
   get last() { return S.game?.last ? { ...S.game.last } : null; },

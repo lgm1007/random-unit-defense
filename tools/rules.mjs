@@ -3,7 +3,7 @@
 import { LIVES, ENEMIES_PER_ROUND, FIRST_DRAWS, MERGE_COUNT, TOTAL_ROUNDS, PATH_DIRECTIONS, DRAWS_PER_ROUND } from '../src/config.js';
 import { UNIT_LIST, GRADES, FAMILIES } from '../src/units.js';
 import { SEGMENTS, PATH_CELLS, SLOTS } from '../src/path.js';
-import { roundSetup } from '../src/rounds.js';
+import { roundSetup, ENEMIES } from '../src/rounds.js';
 import * as core from '../src/core.js';
 
 let bad = 0;
@@ -45,6 +45,9 @@ check(`목숨이 ${LIVES}개다`, LIVES === 5 && core.createGame(1).lives === 5)
 const counts = [];
 for (let r = 1; r <= TOTAL_ROUNDS; r += 1) counts.push(roundSetup(r).count);
 check('라운드마다 적이 20마리 온다', ENEMIES_PER_ROUND === 20 && counts.every((n) => n === 20));
+const setups = Array.from({ length: TOTAL_ROUNDS }, (_, i) => roundSetup(i + 1));
+check('라운드마다 적의 생김새와 이름이 다르다', ENEMIES.length === TOTAL_ROUNDS && new Set(setups.map((s) => s.look)).size === TOTAL_ROUNDS && new Set(setups.map((s) => s.name)).size === TOTAL_ROUNDS);
+check('적은 생김새 말고는 같고 라운드가 오를수록 체력만 늘어난다', setups.every((s, i) => s.speed === setups[0].speed && s.gold === setups[0].gold && s.interval === setups[0].interval && (i === 0 || s.hp > setups[i - 1].hp)), `체력 ${setups[0].hp} → ${setups[TOTAL_ROUNDS - 1].hp}`);
 
 const game = core.createGame(42);
 check(`첫 라운드에 뽑기가 ${FIRST_DRAWS}번 있다`, FIRST_DRAWS === 5 && game.draws === 5 && game.round === 1);

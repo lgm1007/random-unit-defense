@@ -2,7 +2,7 @@
 // 상태는 숫자와 배열만 든 평범한 객체라서 그대로 저장하고 되살릴 수 있다.
 import {
   LIVES, FIRST_DRAWS, DRAWS_PER_ROUND, MERGE_COUNT, MERGE_RULE, mergeKey, TOTAL_ROUNDS,
-  UPGRADE_STEP, UPGRADE_MAX, upgradeCost, ARMOR_FLOOR, TICK,
+  UPGRADE_STEP, UPGRADE_MAX, upgradeCost, TICK,
 } from './config.js';
 import { UNITS, GRADES, FAMILIES, unitsOfGrade } from './units.js';
 import { roundSetup } from './rounds.js';
@@ -184,17 +184,13 @@ export function startWave(state, setup = roundSetup(state.round)) {
 function spawn(state, events) {
   const w = state.wave;
   const s = w.setup;
-  const boss = !!s.boss && w.toSpawn === 1;
-  const hp = boss ? s.boss.hp : s.hp;
   const e = {
     eid: state.nextEid,
-    kind: s.kind,
-    boss,
-    hp,
-    maxHp: hp,
-    speed: boss ? s.boss.speed : s.speed,
-    armor: s.armor,
-    gold: boss ? s.boss.gold : s.gold,
+    look: s.look,
+    hp: s.hp,
+    maxHp: s.hp,
+    speed: s.speed,
+    gold: s.gold,
     dist: 0,
     slow: 0,
     slowT: 0,
@@ -214,15 +210,8 @@ function spawn(state, events) {
   events?.push({ type: 'spawn', eid: e.eid });
 }
 
-function damage(e, amount, pierce) {
-  const dealt = pierce || !e.armor ? amount : Math.max(amount - e.armor, amount * ARMOR_FLOOR);
-  e.hp -= dealt;
-  return dealt;
-}
-
 function slowDown(e, amount, duration) {
-  const a = e.boss ? amount * 0.5 : amount;
-  e.slow = e.slowT > 0 ? Math.max(e.slow, a) : a; // 겹치지 않고 가장 큰 값만 쓴다
+  e.slow = e.slowT > 0 ? Math.max(e.slow, amount) : amount; // 겹치지 않고 가장 큰 값만 쓴다
   e.slowT = Math.max(e.slowT, duration);
 }
 
@@ -258,15 +247,33 @@ function fire(state, unit, def, target, events) {
     dmg *= t.times;
     crit = true;
   }
-  const dealt = damage(target, dmg, t.kind === 'pierce');
-  const shot = events ? { type: 'shot', uid: unit.uid, line: def.line, grade: def.grade, x0: cellX(unit.slot), y0: cellY(unit.slot), x1: target.x, y1: target.y, crit, dealt } : null;
+  target.hp -= dmg;
+  const ux = cellX(unit.slot);
+  const uy = cellY(unit.slot);
+  const shot = events ? { type: 'shot', uid: unit.uid, line: def.line, grade: def.grade, x0: ux, y0: uy, x1: target.x, y1: target.y, crit, dealt: dmg } : null;
   if (t.kind === 'splash') {
     const r2 = t.radius * t.radius;
     for (const e of state.enemies) {
       if (e === target || e.hp <= 0 || e.dist < 0.4) continue;
-      if ((e.x - target.x) ** 2 + (e.y - target.y) ** 2 <= r2) damage(e, dmg * t.ratio, false);
+      if ((e.x - target.x) ** 2 + (e.y - target.y) ** 2 <= r2) e.hp -= dmg * t.ratio;
     }
     if (shot) shot.radius = t.radius;
+  } else if (t.kind === 'pierce') {
+    // 탄이 유닛에서 대상 쪽으로 사거리 끝까지 곧게 나아가며 닿는 적을 모두 맞힌다.
+    const d = Math.hypot(target.x - ux, target.y - uy) || 1;
+    const dx = (target.x - ux) / d;
+    const dy = (target.y - uy) / d;
+    for (const e of state.enemies) {
+      if (e === target || e.hp <= 0 || e.dist < 0.4) continue;
+      const along = (e.x - ux) * dx + (e.y - uy) * dy;
+      if (along <= 0 || along > def.range) continue;
+      const across = Math.abs((e.x - ux) * dy - (e.y - uy) * dx);
+      if (across <= t.width) e.hp -= dmg;
+    }
+    if (shot) {
+      shot.x1 = ux + dx * def.range;
+      shot.y1 = uy + dy * def.range;
+    }
   } else if (t.kind === 'slow') {
     slowDown(target, t.slow, t.duration);
     if (t.radius > 0) {
@@ -296,7 +303,7 @@ function fire(state, unit, def, target, events) {
       }
       if (!nearest) break;
       d *= t.falloff;
-      damage(nearest, d, false);
+      nearest.hp -= d;
       hit.add(nearest);
       points.push([nearest.x, nearest.y]);
       from = nearest;
@@ -307,9 +314,8 @@ function fire(state, unit, def, target, events) {
     target.poisonT = t.duration;
   } else if (t.kind === 'stun') {
     if (target.immune <= 0 && next(state, 'rngFight') < t.chance) {
-      const dur = target.boss ? t.duration * 0.5 : t.duration;
-      target.stunT = dur;
-      target.immune = dur + 1; // 풀린 뒤 1초 동안은 다시 멈추지 않는다
+      target.stunT = t.duration;
+      target.immune = t.duration + 1; // 풀린 뒤 1초 동안은 다시 멈추지 않는다
       if (shot) shot.stun = true;
     }
   }
@@ -383,7 +389,7 @@ function tick(state, events) {
       state.gold += e.gold;
       w.killed += 1;
       state.totals.kills += 1;
-      events?.push({ type: 'kill', eid: e.eid, x: e.x, y: e.y, boss: e.boss, gold: e.gold });
+      events?.push({ type: 'kill', eid: e.eid, x: e.x, y: e.y, gold: e.gold });
     } else if (e.dist >= PATH_LENGTH) {
       e.gone = true;
       changed = true;

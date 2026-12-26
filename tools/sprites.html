@@ -12,20 +12,23 @@
       .item { display: grid; justify-items: center; gap: 2px; padding: 4px 0; background: #3f6b52; border-radius: 6px; }
       .item canvas { width: 88px; height: 88px; }
       .small { display: flex; flex-wrap: wrap; gap: 2px; background: #3f6b52; padding: 6px; width: max-content; max-width: 980px; }
-      .small canvas { width: 34px; height: 34px; }
-      .tiny canvas { width: 18px; height: 18px; }
+      .small canvas { width: 44px; height: 44px; }
+      .tiny canvas { width: 22px; height: 22px; }
     </style>
   </head>
   <body>
-    <p>유닛 45종과 적 그림을 한 화면에서 본다. 가로는 갈래, 세로는 등급이다.</p>
+    <p>유닛 45종과 적 30종의 그림을 한 화면에서 본다. 유닛은 가로가 갈래, 세로가 등급이다.</p>
     <div class="grid" id="grid"></div>
-    <h2>전장 크기(34px)와 작은 틀 크기(18px)</h2>
+    <h2>전장 크기(44px)와 작은 틀 크기(22px)</h2>
     <div class="small" id="small"></div>
     <div class="small tiny" id="tiny" style="margin-top: 6px"></div>
-    <h2>적</h2>
+    <h2>적 30종 (라운드 순서)</h2>
     <div class="grid" id="enemies"></div>
+    <h2>전장 크기(26px)</h2>
+    <div class="small" id="enemies-small"></div>
     <script type="module">
       import { UNIT_LIST } from '../src/units.js';
+      import { ENEMIES } from '../src/rounds.js';
       import { unitCanvas, enemyCanvas } from '../src/sprites.js';
       const grid = document.getElementById('grid');
       for (const u of UNIT_LIST) {
@@ -33,18 +36,17 @@
         item.className = 'item';
         item.append(unitCanvas(u.id, 88), document.createTextNode(u.name));
         grid.append(item);
-        document.getElementById('small').append(unitCanvas(u.id, 34));
-        document.getElementById('tiny').append(unitCanvas(u.id, 18));
+        document.getElementById('small').append(unitCanvas(u.id, 44));
+        document.getElementById('tiny').append(unitCanvas(u.id, 22));
       }
       const enemies = document.getElementById('enemies');
-      for (const tier of [0, 1, 2]) {
-        for (const [kind, boss, name] of [['normal', false, '보통 적'], ['fast', false, '빠른 적'], ['armored', false, '단단한 적'], ['boss', true, '대장']]) {
-          const item = document.createElement('div');
-          item.className = 'item';
-          item.append(enemyCanvas(kind, tier, boss, 88), document.createTextNode(`${name} ${tier + 1}`));
-          enemies.append(item);
-        }
-      }
+      ENEMIES.forEach((enemy, look) => {
+        const item = document.createElement('div');
+        item.className = 'item';
+        item.append(enemyCanvas(look, 88), document.createTextNode(`${look + 1} ${enemy.name}`));
+        enemies.append(item);
+        document.getElementById('enemies-small').append(enemyCanvas(look, 26));
+      });
     </script>
   </body>
 </html>

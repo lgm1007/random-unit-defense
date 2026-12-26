@@ -17,6 +17,9 @@ export const FAMILIES = [
 ];
 
 const BASE_DPS = 10; // 일반 등급의 기준 초당 피해
+// 등급이 오르면 한 발이 세질 뿐 아니라 더 자주 쏘고 더 멀리 본다. 적은 수로도 여러 적을 상대할 수 있게 하려는 것이다.
+const QUICKER = [1, 0.87, 0.77, 0.69, 0.62]; // 등급별 공격 간격 배수
+const FARTHER = [0, 0.12, 0.24, 0.36, 0.5]; // 등급별로 더해지는 사거리(칸)
 
 // 갈래. share 는 기준 초당 피해 가운데 이 갈래가 직접 주는 몫이고, 나머지는 특성이 채운다.
 const LINES = [
@@ -37,22 +40,23 @@ const LINES = [
   },
   {
     key: 'claw', family: 'beast', label: '발톱', kind: 'crit', share: 0.75, interval: 0.7, range: 1.6,
-    names: ['들고양이', '살쾡이', '은빛 늑대', '검은 표범', '백호'],
+    names: ['들고양이', '살쾡이', '늑대', '표범', '백호'],
     chance: [0.25, 0.28, 0.31, 0.35, 0.4], times: 2.5,
   },
   {
     key: 'venom', family: 'beast', label: '독니', kind: 'poison', share: 0.3, interval: 1.2, range: 1.9,
-    names: ['풀개구리', '독두꺼비', '방울뱀', '붉은 전갈', '늪의 독룡'],
+    names: ['풀개구리', '독두꺼비', '방울뱀', '전갈', '독룡'],
     poison: 0.5, duration: 3,
   },
   {
     key: 'horn', family: 'beast', label: '뿔', kind: 'stun', share: 1.0, interval: 1.5, range: 1.6,
-    names: ['산양', '멧돼지', '들소', '코뿔소', '태고의 매머드'],
+    names: ['산양', '멧돼지', '들소', '코뿔소', '매머드'],
     chance: [0.2, 0.22, 0.25, 0.28, 0.35], duration: [0.6, 0.7, 0.8, 0.9, 1.1],
   },
   {
     key: 'cannon', family: 'machine', label: '포', kind: 'pierce', share: 0.68, interval: 2.0, range: 3.6,
     names: ['나사 총', '석궁 인형', '증기 대포', '철갑 포탑', '혜성포'],
+    width: 0.4,
   },
   {
     key: 'rapid', family: 'machine', label: '연사', kind: 'rapid', share: 0.85, interval: 0.22, range: 2.8,
@@ -66,7 +70,7 @@ const LINES = [
 ];
 
 export const TRAIT_NAMES = {
-  splash: '범위', slow: '감속', chain: '연쇄', crit: '치명타', poison: '중독', stun: '기절', pierce: '철갑', rapid: '연사', aura: '박자',
+  splash: '범위', slow: '감속', chain: '연쇄', crit: '치명타', poison: '중독', stun: '기절', pierce: '관통', rapid: '연사', aura: '박자',
 };
 
 const pct = (v) => `${Math.round(v * 100)}%`;
@@ -86,13 +90,13 @@ function describe(u) {
     case 'crit':
       return `${pct(t.chance)} 확률로 ${t.times}배의 피해를 준다.`;
     case 'poison':
-      return `맞은 적은 ${t.duration}초 동안 1초마다 ${fmt(t.dps)}의 피해를 받는다. 방어력을 무시한다.`;
+      return `맞은 적은 ${t.duration}초 동안 1초마다 ${fmt(t.dps)}의 피해를 받는다. 중독되지 않은 적을 먼저 노린다.`;
     case 'stun':
       return `${pct(t.chance)} 확률로 적을 ${t.duration}초 동안 멈춘다.`;
     case 'pierce':
-      return '적의 방어력을 무시한다. 멀리 쏘고 느리게 쏜다.';
+      return '탄이 사거리 끝까지 곧게 나아가며 닿는 적을 모두 맞힌다.';
     case 'rapid':
-      return '약한 탄을 빠르게 쏜다. 방어력이 있는 적에게는 약하다.';
+      return '약한 탄을 쉬지 않고 쏜다.';
     case 'aura':
       return `둘레 여덟 칸에 있는 유닛의 공격 속도를 ${pct(t.haste)} 올린다.`;
     default:
@@ -105,7 +109,8 @@ function build() {
   GRADES.forEach((grade, g) => {
     for (const line of LINES) {
       const dps = BASE_DPS * grade.power;
-      const raw = dps * line.share * line.interval;
+      const interval = Math.round(line.interval * QUICKER[g] * 100) / 100;
+      const raw = dps * line.share * interval;
       const trait = { kind: line.kind };
       if (line.kind === 'splash') Object.assign(trait, { radius: line.radius[g], ratio: line.ratio });
       if (line.kind === 'slow') Object.assign(trait, { slow: line.slow[g], duration: line.duration, radius: line.radius[g] });
@@ -114,6 +119,7 @@ function build() {
       if (line.kind === 'poison') Object.assign(trait, { dps: Number(fmt(dps * line.poison)), duration: line.duration });
       if (line.kind === 'stun') Object.assign(trait, { chance: line.chance[g], duration: line.duration[g] });
       if (line.kind === 'aura') Object.assign(trait, { haste: line.haste[g] });
+      if (line.kind === 'pierce') Object.assign(trait, { width: line.width });
       const unit = {
         id: `${line.key}-${g + 1}`,
         name: line.names[g],
@@ -122,8 +128,8 @@ function build() {
         family: line.family,
         grade: g,
         atk: Number(fmt(raw)),
-        interval: line.interval,
-        range: line.range,
+        interval,
+        range: Math.round((line.range + FARTHER[g]) * 100) / 100,
         trait,
       };
       unit.desc = describe(unit);

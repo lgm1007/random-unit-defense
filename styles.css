@@ -315,8 +315,9 @@ body {
   background: transparent;
 }
 
+/* 가리킨 자리의 발밑을 밝힌다 */
 .cell:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: radial-gradient(ellipse 43% 15% at 50% 76%, rgba(255, 255, 255, 0.24) 0 98%, transparent 100%);
 }
 
 .cell:focus-visible {
@@ -447,11 +448,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.enemy__note {
-  margin-top: 0.15em;
-  font-size: 1.12em;
-  line-height: 1.3;
-}
 
 /* 유닛 정보 */
 .detail {
@@ -1170,13 +1166,6 @@ body {
   display: inline;
   margin-left: 0.5em;
   font-size: 1.1em;
-}
-
-.stage[data-layout='tall'] .enemy__note {
-  font-size: 1.05em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .stage[data-layout='tall'] .detail {

@@ -5,6 +5,8 @@ import { UNITS, GRADES } from './units.js';
 import { unitImage, enemyImage } from './sprites.js';
 
 const TAU = Math.PI * 2;
+const FOOT = 0.27; // 칸 가운데에서 유닛의 발밑까지(칸)
+const UNIT_SIZE = 1.28; // 유닛 그림의 한 변(칸). 머리가 위 칸으로 조금 올라간다
 
 // 갈래별 공격 효과
 const SHOTS = {
@@ -14,7 +16,7 @@ const SHOTS = {
   claw: { color: '#ffffff', glow: '#ffb09a', dur: 0.22, slash: true },
   venom: { color: '#b4ef5a', glow: '#5fae2a', width: 0.08, dur: 0.26, splat: true },
   horn: { color: '#fff0d0', glow: '#d8a45a', dur: 0.24, bump: true },
-  cannon: { color: '#fff8dc', glow: '#ffb52e', width: 0.12, dur: 0.24, burst: true },
+  cannon: { color: '#fff8dc', glow: '#ffb52e', width: 0.13, dur: 0.26, burst: true },
   rapid: { color: '#ffe86a', glow: '#ff9a2e', width: 0.045, dur: 0.11 },
   tempo: { color: '#ffe08a', glow: '#d39a22', width: 0.05, dur: 0.22 },
 };
@@ -69,15 +71,13 @@ export function createField(canvas) {
       g.lineTo(x + c * 0.03, y - c * 0.08);
       g.stroke();
     }
-    // 자리
+    // 자리: 유닛이 설 곳을 옅은 타원으로 표시한다
     for (const s of SLOTS) {
-      const x = cellX(s) * c;
-      const y = cellY(s) * c;
       g.beginPath();
-      g.roundRect(x + c * 0.07, y + c * 0.07, c * 0.86, c * 0.86, c * 0.18);
+      g.ellipse(px(cellX(s)), px(cellY(s)) + c * FOOT, c * 0.36, c * 0.125, 0, 0, TAU);
       g.fillStyle = 'rgba(12,36,26,0.2)';
       g.fill();
-      g.strokeStyle = 'rgba(255,255,255,0.1)';
+      g.strokeStyle = 'rgba(255,255,255,0.13)';
       g.lineWidth = Math.max(1, c * 0.018);
       g.stroke();
     }
@@ -200,10 +200,10 @@ export function createField(canvas) {
     ctx.setLineDash([]);
   }
 
-  function slotBox(slot, inset) {
-    const c = cell;
+  // 유닛의 발밑 타원
+  function foot(slot, k = 1) {
     ctx.beginPath();
-    ctx.roundRect(cellX(slot) * c + c * inset, cellY(slot) * c + c * inset, c * (1 - inset * 2), c * (1 - inset * 2), c * 0.18);
+    ctx.ellipse(px(cellX(slot)), px(cellY(slot)) + cell * FOOT, cell * 0.45 * k, cell * 0.155 * k, 0, 0, TAU);
   }
 
   function drawUnits(scene) {
@@ -211,10 +211,11 @@ export function createField(canvas) {
     const c = cell;
     const picks = scene.merge ? scene.merge.picks : null;
     const candidates = scene.merge ? scene.merge.candidates : null;
-    for (const u of game.units) {
-      const def = UNITS[u.id];
+    // 아래 줄의 유닛이 위 줄을 가리도록 위에서부터 그린다.
+    const order = [...game.units].sort((a, b) => a.slot - b.slot);
+    for (const u of order) {
       const x = px(cellX(u.slot));
-      const y = px(cellY(u.slot));
+      const fy = px(cellY(u.slot)) + c * FOOT; // 발밑
       const fx = scene.fx?.get(u.uid);
       let scale = 1;
       let dx = 0;
@@ -228,73 +229,77 @@ export function createField(canvas) {
         const kick = clock - fx.kick;
         if (kick >= 0 && kick < 0.14) {
           const k = 1 - kick / 0.14;
-          dx = fx.kx * k * c * 0.09;
-          dy = fx.ky * k * c * 0.09;
-          scale *= 1 + 0.05 * k;
+          dx = fx.kx * k * c * 0.07;
+          dy = fx.ky * k * c * 0.07 - c * 0.03 * k;
         }
       }
       const dim = candidates && !candidates.has(u.uid);
       const picked = picks && picks.includes(u.uid);
       if (candidates && candidates.has(u.uid) && !picked) {
-        slotBox(u.slot, 0.035);
-        ctx.strokeStyle = `rgba(255,255,255,${reduced ? 0.7 : 0.45 + 0.3 * Math.sin(clock * 5)})`;
-        ctx.lineWidth = Math.max(1.5, c * 0.035);
+        foot(u.slot, 1.12);
+        ctx.strokeStyle = `rgba(255,255,255,${reduced ? 0.8 : 0.5 + 0.35 * Math.sin(clock * 5)})`;
+        ctx.lineWidth = Math.max(1.5, c * 0.04);
         ctx.stroke();
       }
       if (picked) {
-        slotBox(u.slot, 0.02);
-        ctx.fillStyle = 'rgba(255,214,90,0.3)';
+        foot(u.slot, 1.16);
+        ctx.fillStyle = 'rgba(255,214,90,0.4)';
         ctx.fill();
         ctx.strokeStyle = '#ffd45a';
         ctx.lineWidth = Math.max(2, c * 0.05);
         ctx.stroke();
       }
       if (scene.selected === u.uid && !scene.merge) {
-        slotBox(u.slot, 0.02);
-        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        foot(u.slot, 1.16);
+        ctx.fillStyle = 'rgba(255,255,255,0.28)';
         ctx.fill();
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = Math.max(2, c * 0.045);
         ctx.stroke();
       }
-      const size = c * 0.9 * scale;
-      const img = unitImage(u.id, c * 0.9 * ratio);
-      ctx.globalAlpha = dim ? 0.38 : 1;
-      ctx.drawImage(img, x + dx - size / 2, y + dy - size / 2, size, size);
+      // 그림의 발밑 고리 가운데(50%, 84%)가 칸의 발밑에 오게 놓는다.
+      const size = c * UNIT_SIZE * scale;
+      const img = unitImage(u.id, c * UNIT_SIZE * ratio);
+      ctx.globalAlpha = dim ? 0.4 : 1;
+      ctx.drawImage(img, x + dx - size / 2, fy + dy - size * 0.84, size, size);
       ctx.globalAlpha = 1;
       if (u.haste > 0 && !dim) {
         // 박자의 도움을 받는 유닛에 작은 표시
-        const bx = x + c * 0.3;
-        const by = y - c * 0.3;
+        const bx = x + c * 0.33;
+        const by = fy - c * 0.02;
         ctx.fillStyle = '#1b1f2b';
         ctx.beginPath();
-        ctx.arc(bx, by, c * 0.12, 0, TAU);
+        ctx.arc(bx, by, c * 0.11, 0, TAU);
         ctx.fill();
         ctx.strokeStyle = '#ffd45a';
-        ctx.lineWidth = Math.max(1, c * 0.03);
+        ctx.lineWidth = Math.max(1, c * 0.028);
         ctx.lineJoin = 'round';
         ctx.lineCap = 'round';
         ctx.beginPath();
-        for (const o of [-0.035, 0.035]) {
-          ctx.moveTo(bx + (o - 0.03) * c, by - c * 0.05);
-          ctx.lineTo(bx + (o + 0.03) * c, by);
-          ctx.lineTo(bx + (o - 0.03) * c, by + c * 0.05);
+        for (const o of [-0.032, 0.032]) {
+          ctx.moveTo(bx + (o - 0.028) * c, by - c * 0.045);
+          ctx.lineTo(bx + (o + 0.028) * c, by);
+          ctx.lineTo(bx + (o - 0.028) * c, by + c * 0.045);
         }
         ctx.stroke();
       }
       if (picked) {
         const n = picks.indexOf(u.uid) + 1;
+        const bx = x - c * 0.34;
+        const by = fy - c * 0.02;
         ctx.fillStyle = '#ffd45a';
         ctx.beginPath();
-        ctx.arc(x - c * 0.3, y - c * 0.3, c * 0.14, 0, TAU);
+        ctx.arc(bx, by, c * 0.13, 0, TAU);
         ctx.fill();
+        ctx.strokeStyle = '#1b1f2b';
+        ctx.lineWidth = Math.max(1, c * 0.025);
+        ctx.stroke();
         ctx.fillStyle = '#1b1f2b';
-        ctx.font = `700 ${c * 0.2}px system-ui, sans-serif`;
+        ctx.font = `800 ${c * 0.19}px system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(String(n), x - c * 0.3, y - c * 0.29);
+        ctx.fillText(String(n), bx, by + c * 0.01);
       }
-      void def;
     }
   }
 
@@ -321,32 +326,23 @@ export function createField(canvas) {
   function drawEnemies(scene) {
     const { game, clock, reduced } = scene;
     const c = cell;
-    const tier = game.wave?.setup.tier ?? scene.tier ?? 0;
-    const list = [...game.enemies].sort((a, b) => a.dist - b.dist);
+    const list = [...game.enemies].sort((a, b) => a.y - b.y || a.dist - b.dist);
     for (const e of list) {
       if (e.dist < 0.15) continue;
-      const size = c * (e.boss ? 1.02 : 0.64);
-      const bob = reduced || e.stunT > 0 ? 0 : Math.sin(clock * 9 + e.eid * 1.7) * c * 0.025;
+      const size = c * 0.7;
+      const bob = reduced || e.stunT > 0 ? 0 : Math.abs(Math.sin(clock * 7 + e.eid * 1.7)) * c * 0.035;
       const x = px(e.x);
-      const y = px(e.y) + bob;
+      const y = px(e.y) - bob;
       const fade = Math.min(1, (e.dist - 0.15) / 0.5, (PATH_LENGTH - e.dist) / 0.5 + 0.2);
       ctx.globalAlpha = Math.max(0, fade);
       if (e.slowT > 0) {
         ctx.beginPath();
-        ctx.ellipse(x, y + size * 0.36, size * 0.5, size * 0.17, 0, 0, TAU);
-        ctx.fillStyle = 'rgba(150,220,255,0.55)';
+        ctx.ellipse(x, px(e.y) + size * 0.4, size * 0.5, size * 0.17, 0, 0, TAU);
+        ctx.fillStyle = 'rgba(150,220,255,0.6)';
         ctx.fill();
       }
-      // 빠른 적은 옆모습이라 왼쪽으로 갈 때 뒤집어 그린다.
-      const flip = e.kind === 'fast' && !e.boss && e.dx < 0;
-      const img = enemyImage(e.boss ? 'boss' : e.kind, tier, e.boss, size * ratio, [flip ? -e.dx : e.dx, e.dy]);
-      if (flip) {
-        ctx.save();
-        ctx.translate(x, 0);
-        ctx.scale(-1, 1);
-        ctx.drawImage(img, -size / 2, y - size / 2, size, size);
-        ctx.restore();
-      } else ctx.drawImage(img, x - size / 2, y - size / 2, size, size);
+      const img = enemyImage(e.look, size * ratio);
+      ctx.drawImage(img, x - size / 2, y - size / 2, size, size);
       if (e.poisonT > 0) {
         ctx.fillStyle = 'rgba(160,240,80,0.9)';
         for (let i = 0; i < 3; i += 1) {
@@ -366,18 +362,14 @@ export function createField(canvas) {
         }
       }
       // 체력 막대
-      const bw = size * 0.84;
-      const bh = Math.max(2, c * 0.07);
-      const by = y - size * 0.62;
+      const bw = size * 0.8;
+      const bh = Math.max(2, c * 0.065);
+      const by = y - size * 0.64;
       ctx.fillStyle = 'rgba(15,18,26,0.78)';
       ctx.fillRect(x - bw / 2 - 1, by - 1, bw + 2, bh + 2);
       const hp = Math.max(0, e.hp / e.maxHp);
       ctx.fillStyle = e.poisonT > 0 ? '#9be04a' : hp > 0.5 ? '#ff6f6f' : '#ffb04a';
       ctx.fillRect(x - bw / 2, by, bw * hp, bh);
-      if (e.armor > 0) {
-        ctx.fillStyle = '#c9d4e2';
-        ctx.fillRect(x - bw / 2, by + bh, bw, Math.max(1, bh * 0.35));
-      }
       ctx.globalAlpha = 1;
     }
   }
@@ -523,7 +515,7 @@ export function createField(canvas) {
     }
   }
 
-  // scene: { game, clock, selected, hover, moving, merge: { candidates, picks }, effects, fx, reduced, tier }
+  // scene: { game, clock, selected, moving, merge: { candidates, picks }, effects, fx, reduced }
   function draw(scene) {
     if (!ground) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -532,10 +524,10 @@ export function createField(canvas) {
     if (scene.moving || (scene.selected != null && !scene.merge)) {
       // 옮길 수 있는 빈 자리를 옅게 보여 준다
       const used = new Set(scene.game.units.map((u) => u.slot));
-      ctx.fillStyle = scene.moving ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)';
+      ctx.fillStyle = scene.moving ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.1)';
       for (const s of SLOTS) {
         if (used.has(s)) continue;
-        slotBox(s, 0.07);
+        foot(s, 0.78);
         ctx.fill();
       }
     }
