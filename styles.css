@@ -1,6 +1,6 @@
 /* 랜덤 유닛 디펜스
    길이는 대부분 em 으로 쓴다. .frame 의 글자 크기(--u)가 화면 크기에 맞춰 바뀌므로 전체가 같은 비율로 줄고 는다.
-   가로 배치는 112 × 63, 세로 배치는 37.5 × 68 이 기준이다. 대기 화면은 따로 --t 를 쓴다. */
+   가로 배치는 112 × 63, 세로 배치는 37.5 × 72 가 기준이다. 대기 화면은 따로 --t 를 쓴다. */
 
 html,
 body {
@@ -404,19 +404,22 @@ body {
   width: 29.2em;
   height: 55.6em;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 0.9em;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: 0.8em;
 }
 
 .card {
   min-height: 0;
-  padding: 1em 1.1em;
+  padding: 0.9em 1.1em;
   border: 0.1em solid var(--line);
   border-radius: 0.9em;
   background: var(--card);
 }
 
 .card__title {
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
   margin-bottom: 0.5em;
   color: var(--mute);
   font-size: 1.15em;
@@ -424,49 +427,159 @@ body {
   letter-spacing: 0.02em;
 }
 
+.card__title span {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* 적 정보 */
 .enemy {
   display: grid;
-  grid-template-columns: 5.4em minmax(0, 1fr);
-  gap: 0.9em;
+  grid-template-columns: 3.6em minmax(0, 1fr);
+  gap: 0.8em;
   align-items: center;
+  padding-top: 0.6em;
+  padding-bottom: 0.6em;
 }
 
 .enemy canvas {
-  width: 5.4em;
-  height: 5.4em;
+  width: 3.6em;
+  height: 3.6em;
 }
 
 .enemy__name {
-  font-size: 1.5em;
+  display: inline;
+  font-size: 1.45em;
   font-weight: 800;
+  white-space: nowrap;
 }
 
-.enemy__stat {
+.stage .enemy__stat {
+  display: inline;
+  margin-left: 0.6em;
   color: var(--mute);
   font-size: 1.2em;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
+/* 가진 유닛: 세로는 등급, 가로는 갈래 */
+.roster {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45em;
+}
+
+.roster .card__title {
+  margin-bottom: 0;
+}
+
+.roster__grid {
+  display: grid;
+  grid-template-columns: 3.3em repeat(9, minmax(0, 1fr));
+  gap: 0.3em 0.2em;
+  align-items: center;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 0.15em 0.2em 0;
+}
+
+.roster__family {
+  grid-column: span 3;
+  margin: 0 0.25em;
+  padding-bottom: 0.1em;
+  border-bottom: 0.14em solid currentColor;
+  font-size: 1.05em;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.roster__grade {
+  font-size: 1.12em;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.roster__unit,
+.roster__none {
+  position: relative;
+  height: 3em;
+  border-radius: 0.5em;
+}
+
+.roster__none {
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.roster__unit {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0.1em solid transparent;
+  background: var(--card-2);
+}
+
+.roster__unit:hover {
+  filter: brightness(1.2);
+}
+
+.roster__unit[aria-pressed='true'] {
+  border-color: var(--text);
+}
+
+.roster__unit canvas {
+  width: 2.5em;
+  height: 2.5em;
+}
+
+.roster__unit b {
+  position: absolute;
+  right: -0.15em;
+  bottom: -0.2em;
+  display: grid;
+  place-items: center;
+  min-width: 1.3em;
+  height: 1.3em;
+  padding: 0 0.2em;
+  border-radius: 0.7em;
+  color: var(--text);
+  background: #0f131e;
+  box-shadow: 0 0 0 0.09em var(--line);
+  font-size: 1.05em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.roster__unit[data-ready] {
+  border-color: var(--gold);
+  background: #3a3520;
+}
+
+.roster__unit[data-ready] b {
+  color: #2a2005;
+  background: var(--gold);
+  box-shadow: none;
+}
 
 /* 유닛 정보 */
 .detail {
   display: flex;
   flex-direction: column;
-  gap: 0.6em;
+  gap: 0.5em;
   overflow: hidden;
 }
 
 .unit {
   display: grid;
-  grid-template-columns: 7em minmax(0, 1fr);
+  grid-template-columns: 5.6em minmax(0, 1fr);
   gap: 0.9em;
   align-items: center;
 }
 
 .unit canvas {
-  width: 7em;
-  height: 7em;
+  width: 5.6em;
+  height: 5.6em;
 }
 
 .unit__name {
@@ -501,7 +614,12 @@ body {
 }
 
 .stat {
-  padding: 0.4em 0.5em;
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 0.4em;
+  padding: 0.3em 0.3em;
   border-radius: 0.6em;
   background: var(--card-2);
   text-align: center;
@@ -510,10 +628,11 @@ body {
 .stat dt {
   color: var(--mute);
   font-size: 1.05em;
+  white-space: nowrap;
 }
 
 .stat dd {
-  font-size: 1.5em;
+  font-size: 1.35em;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -656,21 +775,22 @@ body {
 /* 계열 강화 */
 .upgrades {
   display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5em;
 }
 
 .upgrades .card__title {
+  grid-column: 1 / -1;
   margin-bottom: 0;
 }
 
 .up {
   display: grid;
-  grid-template-columns: 1.6em minmax(0, 1fr) auto;
+  grid-template-columns: 1.2em minmax(0, 1fr);
   align-items: center;
-  gap: 0.7em;
+  gap: 0.25em 0.4em;
   width: 100%;
-  height: 4.2em;
-  padding: 0 0.8em;
+  padding: 0.45em 0.5em;
   border: 0.1em solid var(--line);
   border-radius: 0.7em;
   background: var(--card-2);
@@ -686,8 +806,8 @@ body {
 }
 
 .up__mark {
-  width: 1.6em;
-  height: 1.6em;
+  width: 1.2em;
+  height: 1.2em;
 }
 
 .up__mark--spirit {
@@ -703,27 +823,30 @@ body {
 }
 
 .up__name {
-  font-size: 1.35em;
+  font-size: 1.2em;
   font-weight: 800;
+  line-height: 1.2;
   white-space: nowrap;
 }
 
 .up__name small {
-  margin-left: 0.45em;
+  display: block;
   color: var(--mute);
-  font-size: 0.82em;
+  font-size: 0.85em;
   font-weight: 600;
 }
 
 .up__cost {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.3em;
-  padding: 0.2em 0.6em;
+  padding: 0.15em 0.6em;
   border-radius: 0.6em;
   color: #2a2005;
   background: var(--gold);
-  font-size: 1.3em;
+  font-size: 1.2em;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -1051,7 +1174,7 @@ body {
 /* ───── 세로 배치 */
 .stage[data-layout='tall'] .frame {
   width: 37.5em;
-  height: 68em;
+  height: 72em;
 }
 
 .stage[data-layout='tall'] .top {
@@ -1138,9 +1261,15 @@ body {
   left: 0.75em;
   top: 36.9em;
   width: 36em;
-  height: 30.4em;
+  height: 34.4em;
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 0.6em;
+}
+
+/* 세로 배치에서는 가진 유닛 표와 유닛 정보가 같은 자리를 번갈아 쓴다 */
+.stage[data-layout='tall'][data-focus='roster'] .detail,
+.stage[data-layout='tall'][data-focus='unit'] .roster {
+  display: none;
 }
 
 .stage[data-layout='tall'] .card {
@@ -1148,24 +1277,33 @@ body {
 }
 
 .stage[data-layout='tall'] .enemy {
-  grid-template-columns: 3.4em minmax(0, 1fr);
+  grid-template-columns: 3.2em minmax(0, 1fr);
   gap: 0.7em;
+  padding-top: 0.45em;
+  padding-bottom: 0.45em;
 }
 
 .stage[data-layout='tall'] .enemy canvas {
-  width: 3.4em;
-  height: 3.4em;
+  width: 3.2em;
+  height: 3.2em;
 }
 
 .stage[data-layout='tall'] .enemy__name {
-  display: inline;
   font-size: 1.3em;
 }
 
 .stage[data-layout='tall'] .enemy__stat {
-  display: inline;
-  margin-left: 0.5em;
   font-size: 1.1em;
+}
+
+.stage[data-layout='tall'] .roster__unit,
+.stage[data-layout='tall'] .roster__none {
+  height: 3.3em;
+}
+
+.stage[data-layout='tall'] .roster__unit canvas {
+  width: 2.9em;
+  height: 2.9em;
 }
 
 .stage[data-layout='tall'] .detail {
@@ -1190,14 +1328,6 @@ body {
   font-size: 1.6em;
 }
 
-.stage[data-layout='tall'] .stat {
-  display: flex;
-  justify-content: center;
-  align-items: baseline;
-  gap: 0.4em;
-  padding: 0.25em 0.3em;
-}
-
 .stage[data-layout='tall'] .stat dd {
   font-size: 1.25em;
 }
@@ -1212,50 +1342,11 @@ body {
   font-size: 1.1em;
 }
 
-.stage[data-layout='tall'] .guide {
-  gap: 0.2em;
-  font-size: 1.05em;
-  line-height: 1.3;
-}
-
-.stage[data-layout='tall'] .detail .card__title {
-  margin-bottom: 0;
-}
-
-.stage[data-layout='tall'] .upgrades {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.45em;
-}
-
-.stage[data-layout='tall'] .upgrades .card__title {
-  grid-column: 1 / -1;
-}
-
-.stage[data-layout='tall'] .up {
-  grid-template-columns: 1.2em minmax(0, 1fr);
-  grid-template-rows: auto auto;
-  gap: 0.2em 0.4em;
-  height: 5.6em;
-  padding: 0.4em 0.5em;
-}
-
-.stage[data-layout='tall'] .up__mark {
-  width: 1.2em;
-  height: 1.2em;
-}
-
 .stage[data-layout='tall'] .up__name {
   font-size: 1.15em;
 }
 
-.stage[data-layout='tall'] .up__name small {
-  display: block;
-  margin-left: 0;
-}
-
 .stage[data-layout='tall'] .up__cost {
-  grid-column: 1 / -1;
-  justify-content: center;
   font-size: 1.15em;
 }
 

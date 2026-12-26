@@ -1152,4 +1152,9 @@ function makeCanvas(cssSize, paint) {
   return canvas;
 }
 export const unitCanvas = (id, cssSize) => makeCanvas(cssSize, (ctx, px) => drawUnit(ctx, id, px));
+// 고리 없이 캐릭터만 칸에 꽉 차게 그린다. 가진 유닛 표처럼 작은 칸에 쓴다.
+export const figureCanvas = (id, cssSize) => makeCanvas(cssSize, (ctx, px) => {
+  ctx.scale(px / 100, px / 100);
+  FIGURES[id]?.(ctx);
+});
 export const enemyCanvas = (look, cssSize) => makeCanvas(cssSize, (ctx, px) => drawEnemy(ctx, look, px));

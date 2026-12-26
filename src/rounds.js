@@ -39,7 +39,7 @@ export const ENEMIES = [
 // 균형을 맞출 때 건드리는 값
 export const TUNING = {
   hpBase: 8, // 체력에 더해지는 바닥
-  hpScale: 5.4, // 라운드 번호의 거듭제곱에 곱하는 값
+  hpScale: 7, // 라운드 번호의 거듭제곱에 곱하는 값
   hpPower: 1.9,
   speed: 2.0, // 적이 1초에 가는 칸 수
   spacing: 1.1, // 적 사이의 간격(칸)

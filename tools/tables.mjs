@@ -1,6 +1,6 @@
 // README 에 넣는 표를 만든다. 유닛 표, 방식별 도달 라운드 표, 라운드 표.
 // 사용: node tools/tables.mjs [판 수=1000] [--merge=family|same]
-import { createGame } from '../src/core.js';
+import { createGame, defOf } from '../src/core.js';
 import { POLICIES, playRound } from '../src/bot.js';
 import { TOTAL_ROUNDS, UPGRADE_STEP, upgradeCost } from '../src/config.js';
 import { UNIT_LIST, GRADES, FAMILIES, TRAIT_NAMES } from '../src/units.js';
@@ -29,6 +29,8 @@ console.log(`| 공격력 | ${Array.from({ length: 10 }, (_, i) => `+${Math.round
 const quantile = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))];
 const passed = {}; // 방식 → 라운드별로 그 라운드를 넘긴 판 수
 const summary = [];
+const firstSeen = GRADES.map(() => []); // "조합과 강화"에서 등급이 처음 나온 라운드
+const topGrade = GRADES.map(() => 0); // "조합과 강화"에서 판이 끝날 때까지 나온 가장 높은 등급
 for (const key of Object.keys(POLICIES)) {
   passed[key] = Array(TOTAL_ROUNDS + 2).fill(0);
   const ends = [];
@@ -36,7 +38,17 @@ for (const key of Object.keys(POLICIES)) {
   let merges = 0;
   for (let i = 0; i < games; i += 1) {
     const state = createGame(20000 + i, { mergeRule });
-    while (state.phase === 'prep') playRound(state, key);
+    const seen = GRADES.map(() => null);
+    while (state.phase === 'prep') {
+      playRound(state, key);
+      // 라운드를 치른 뒤의 유닛으로 본다. 그 라운드의 준비 단계에서 조합한 결과가 들어 있다.
+      const at = state.last.round;
+      for (const u of state.units) if (seen[defOf(u).grade] === null) seen[defOf(u).grade] = at;
+    }
+    if (key === 'both') {
+      seen.forEach((r, g) => r !== null && firstSeen[g].push(r));
+      topGrade[seen.reduce((best, r, g) => (r !== null ? g : best), 0)] += 1;
+    }
     const cleared = state.phase === 'clear';
     const last = cleared ? TOTAL_ROUNDS : state.round - 1; // 마지막으로 넘긴 라운드
     for (let r = 1; r <= last; r += 1) passed[key][r] += 1;
@@ -54,6 +66,15 @@ console.log('| --- | ---: | ---: | ---: | ---: | ---: | ---: |');
 for (const { key, ends, clears } of summary) {
   console.log(`| ${POLICIES[key].name} | ${show(quantile(ends, 0.1))} | ${show(quantile(ends, 0.5))} | ${show(quantile(ends, 0.9))} | ${pct(passed[key][10] / games)} | ${pct(passed[key][20] / games)} | ${pct(clears / games)} |`);
 }
+
+console.log(`\n## 등급이 나오는 때 ("조합과 강화" ${games}판)\n`);
+console.log('| 등급 | 한 번이라도 나온 판 | 처음 나온 라운드(가운데) | 그 판에서 가장 높았던 판 |');
+console.log('| --- | ---: | ---: | ---: |');
+GRADES.forEach((grade, g) => {
+  if (!g) return;
+  const list = [...firstSeen[g]].sort((a, b) => a - b);
+  console.log(`| ${grade.name} | ${pct(list.length / games)} | ${list.length ? `${quantile(list, 0.5)}라운드` : '-'} | ${pct(topGrade[g] / games)} |`);
+});
 
 console.log('\n## 라운드 표\n');
 console.log('| 라운드 | 적 | 체력 | 넘긴 판: 뽑기만 | 넘긴 판: 뽑기와 조합 | 넘긴 판: 조합과 강화 |');

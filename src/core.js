@@ -432,7 +432,6 @@ export function snapshot(state) {
     seed: state.seed,
     rngDraw: state.rngDraw,
     rngFight: state.rngFight,
-    mergeRule: state.mergeRule,
     round: state.round,
     lives: state.lives,
     gold: state.gold,
@@ -445,7 +444,7 @@ export function snapshot(state) {
 
 export function restore(data) {
   if (!data || data.v !== 1) return null;
-  const state = createGame(data.seed, { mergeRule: data.mergeRule });
+  const state = createGame(data.seed); // 조합 규칙은 저장하지 않고 늘 지금 설정을 따른다
   const int = (v, lo, hi) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : null);
   const round = int(data.round, 1, TOTAL_ROUNDS);
   const lives = int(data.lives, 1, LIVES);

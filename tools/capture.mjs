@@ -279,21 +279,21 @@ try {
     await b.open('/index.html?seed=21');
     await save('title');
     // 뽑기: 다섯 번 가운데 세 번 뽑은 모습
-    await b.run(`${API} api.hold(true); api.start(); api.draw(); api.draw(); api.advance(1); api.draw(); api.advance(0.12);`);
+    await b.run(`${API} api.hold(true); api.start(); api.draw(); api.draw(); api.advance(1); api.draw(); api.advance(0.12); api.select(api.units[api.units.length - 1].uid);`);
     await save('draw');
-    // 전투: 뽑기만 한 7라운드. 유닛이 많아 공격이 많이 보인다.
+    // 전투: 뽑기만 한 6라운드. 유닛이 많아 공격이 많이 보인다.
     await b.open('/index.html?seed=21');
-    await b.run(`${API} api.hold(true); api.start(); api.auto(7, 'draw'); api.drawAll(); api.select(null); api.advance(1); api.startRound(); api.advance(9.5); document.querySelector('#toast').hidden = true;`);
+    await b.run(`${API} api.hold(true); api.start(); api.auto(6, 'draw'); api.drawAll(); api.select(null); api.advance(1); api.startRound(); api.advance(9.5); document.querySelector('#toast').hidden = true;`);
     await save('battle');
     // 조합: 묶음을 골라 재료 셋이 표시된 모습
     await b.open('/index.html?seed=21');
-    await b.run(`${API} api.hold(true); api.start(); api.auto(4, 'draw'); api.drawAll(); api.advance(1); api.openMerge(); document.querySelector('.group').click(); api.advance(0.4);`);
+    await b.run(`${API} api.hold(true); api.start(); api.auto(3, 'draw'); api.drawAll(); api.advance(1); api.openMerge(); document.querySelector('.group').click(); api.advance(0.4); document.querySelector('#toast').hidden = true;`);
     await save('merge');
     await b.run(`${API} document.querySelector('[data-key="merge-go"]').click(); api.advance(0.15);`);
     await save('merged');
     // 강화: 골드로 계열을 올린 모습
     await b.open('/index.html?seed=21');
-    await b.run(`${API} api.hold(true); api.start(); api.auto(7, 'merge'); api.drawAll(); api.advance(1); const u = api.units.find((v) => v.family === 'spirit') ?? api.units[0]; api.upgrade(u.family); api.upgrade(u.family); api.select(u.uid); api.advance(0.15);`);
+    await b.run(`${API} api.hold(true); api.start(); api.auto(6, 'merge'); api.drawAll(); api.advance(1); const u = api.units.find((v) => v.family === 'spirit') ?? api.units[0]; api.upgrade(u.family); api.upgrade(u.family); api.select(u.uid); api.advance(0.15); document.querySelector('#toast').hidden = true;`);
     await save('upgrade');
     // 뒤쪽 라운드: 조합과 강화를 거친 20라운드
     await b.open('/index.html?seed=21&round=20');
@@ -312,7 +312,7 @@ try {
     // 세로 화면
     const t = await launch(375, 667, 2);
     await t.open('/index.html?seed=21&round=6');
-    await t.run(`${API} api.hold(true); api.start(); api.prepare('merge'); api.advance(1); api.startRound(); api.advance(8.3); api.select(api.units[0].uid); document.querySelector('#toast').hidden = true;`);
+    await t.run(`${API} api.hold(true); api.start(); api.prepare('merge'); api.select(null); api.advance(1); api.startRound(); api.advance(8.3); document.querySelector('#toast').hidden = true;`);
     await sleep(150);
     writeFileSync(join(dir, 'tall.png'), await t.shot());
     t.close();
@@ -321,7 +321,7 @@ try {
     const W = 560;
     const H = 315;
     const b = await launch(W, H, 1);
-    await b.open(`/index.html?seed=${process.env.SEED ?? 21}`);
+    await b.open(`/index.html?seed=${process.env.SEED ?? 22}`); // 2라운드에 똑같은 유닛 3마리 묶음이 둘 생기는 씨앗
     const frames = [];
     let recording = true;
     const keep = process.env.OUT; // 주면 그 폴더에 열 장마다 한 장씩 png 로도 남긴다
@@ -348,11 +348,11 @@ try {
     await click('#btn-wave');
     for (let i = 0; i < 150 && (await b.run(`${API} return api.state;`)) === 'wave'; i += 1) await sleep(200);
     await sleep(900);
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 6; i += 1) {
       await click('#btn-draw');
       await sleep(380);
     }
-    await sleep(300);
+    await sleep(500);
     if (await b.run(`${API} return api.mergeGroups.length;`)) {
       await click('#btn-merge');
       await sleep(700);
@@ -390,7 +390,8 @@ try {
       ['뽑기', `${API} api.hold(true); api.start(); api.draw(); api.draw(); api.advance(1);`],
       ['전투', `${API} api.drawAll(); api.startRound(); api.advance(8);`],
       ['조합', `${API} api.finishRound(); api.auto(4, 'draw'); api.drawAll(); api.advance(1); api.openMerge(); document.querySelector('.group')?.click();`],
-      ['강화', `${API} api.closeMerge(); api.upgrade('spirit'); api.select(api.units[0].uid); api.advance(1);`],
+      ['가진 유닛', `${API} api.closeMerge(); api.select(null);`],
+      ['강화', `${API} api.upgrade('spirit'); api.select(api.units[0].uid); api.advance(1);`],
       ['도감', `${API} api.openBook();`],
       ['도움말', `${API} api.closeModal(); api.openHelp();`],
       ['게임 오버', `${API} api.closeModal(); api.auto(31, 'draw');`],
@@ -418,7 +419,7 @@ try {
           }
           // 글자가 잘린 곳: 말줄임이 걸렸거나 상자보다 내용이 큰 곳
           const cut = [];
-          for (const el of document.querySelectorAll('#stage .btn, #stage .hint, #stage .unit__name, #stage .enemy__note, #stage .up__name, #stage .toast, #stage .detail, #stage .over__box, #stage .modal__box, #stage .top')) {
+          for (const el of document.querySelectorAll('#stage .btn, #stage .hint, #stage .unit__name, #stage .enemy__note, #stage .up__name, #stage .toast, #stage .detail, #stage .over__box, #stage .modal__box, #stage .top, #stage .roster__family, #stage .roster__grade, #stage .enemy__name, #stage .enemy__stat, #stage .card__title')) {
             if (!el.offsetParent || getComputedStyle(el).visibility === 'hidden') continue;
             if (el.scrollWidth > el.clientWidth + 1 || (el.matches('.detail, .top') && el.scrollHeight > el.clientHeight + 1)) cut.push((el.id || el.className) + ':' + el.textContent.trim().slice(0, 14));
           }
@@ -453,22 +454,29 @@ try {
       api.advance(3);
       check('적이 한 줄로 길 위에 있다', api.enemies.length > 2 && api.enemies.every((e) => e.x >= -1 && e.x <= 10.001 && e.y >= -1 && e.y <= 5.001));
       api.finishRound();
-      check('라운드가 끝나면 2라운드 준비, 뽑기 +4, 골드 20', api.state === 'prep' && api.round === 2 && api.draws === 4 && api.gold === 20);
+      check('라운드가 끝나면 2라운드 준비, 뽑기 +6, 골드 20', api.state === 'prep' && api.round === 2 && api.draws === 6 && api.gold === 20);
       key('a');
-      check('A 키로 모두 뽑기', api.units.length === 9 && api.draws === 0);
+      check('A 키로 모두 뽑기', api.units.length === 11 && api.draws === 0);
+      const table = [...document.querySelectorAll('.roster__unit')].reduce((sum, el) => sum + Number(el.querySelector('b').textContent), 0);
+      check('가진 유닛 표의 숫자를 더하면 유닛 수와 같다', table === api.units.length);
+      // 똑같은 유닛 3마리가 모일 때까지 라운드를 넘긴다.
+      for (let i = 0; i < 6 && !api.mergeGroups.length; i += 1) { api.startRound(); api.finishRound(); api.drawAll(); }
       const groups = api.mergeGroups;
-      check('같은 등급·같은 계열 3마리 묶음이 있다', groups.length > 0 && groups.every((g) => g.uids.length >= 3));
+      const byId = (uid) => api.units.find((u) => u.uid === uid).id;
+      check('똑같은 유닛 3마리 이상이 조합 묶음이 된다', groups.length > 0 && groups.every((g) => g.uids.length >= 3 && new Set(g.uids.map(byId)).size === 1));
+      check('조합할 수 있는 유닛이 가진 유닛 표에 표시된다', document.querySelectorAll('.roster__unit[data-ready]').length === groups.length);
       click('#btn-merge');
       const before = api.units.length;
       click('.group');
       click('[data-key="merge-go"]');
       const made = api.units.filter((u) => u.grade === '레어');
-      check('조합하기를 누르면 3마리가 레어 1마리로', api.units.length === before - 2 && made.length === 1);
+      check('조합하기를 누르면 똑같은 3마리가 레어 1마리로', api.units.length === before - 2 && made.length === 1);
       api.closeMerge();
       const gold = api.gold;
       const fam = made[0].family;
       click('.up[data-family="' + fam + '"]');
       check('계열 강화는 골드 20을 쓰고 그 계열 공격을 올린다', api.gold === gold - 20 && api.upgrades[fam] === 1);
+      api.select(null);
       const unit = api.units[0];
       const free = [...document.querySelectorAll('.cell')].find((el) => el.getAttribute('aria-label').includes('빈 자리'));
       click('.cell[data-slot="' + unit.slot + '"]');

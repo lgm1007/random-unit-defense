@@ -8,7 +8,7 @@ import * as core from './core.js';
 import { PATH_CELLS, SLOTS, cellX, cellY, pathAt } from './path.js';
 import { parseSeed, newSeed } from './rng.js';
 import { createField, shotDuration } from './field.js';
-import { unitCanvas, enemyCanvas } from './sprites.js';
+import { unitCanvas, figureCanvas, enemyCanvas } from './sprites.js';
 import { POLICIES, prepare, playRound } from './bot.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -138,7 +138,16 @@ const gradeName = (g) => GRADES[g].name;
 const familyName = (id) => familyOf(id).name;
 const unitLabel = (def) => `${gradeName(def.grade)} ${familyName(def.family)} ${def.name}`;
 const groupLabel = (group) => (group.unitId ? `${gradeName(group.grade)} · ${UNITS[group.unitId].name}` : `${gradeName(group.grade)} · ${familyName(group.family)}`);
-const mergeRuleText = () => (S.game?.mergeRule === 'same' ? `같은 등급의 같은 유닛 ${MERGE_COUNT}마리` : `같은 등급, 같은 계열 ${MERGE_COUNT}마리`);
+const mergeRuleText = () => (S.game?.mergeRule === 'family' ? `같은 등급, 같은 계열 ${MERGE_COUNT}마리` : `똑같은 유닛 ${MERGE_COUNT}마리`);
+
+// 가진 유닛을 종류별로 센다.
+function countKinds() {
+  const counts = new Map();
+  for (const u of S.game.units) counts.set(u.id, (counts.get(u.id) ?? 0) + 1);
+  return counts;
+}
+// 조합할 수 있는 묶음에 든 유닛의 종류
+const readyKinds = () => new Set(core.mergeGroups(S.game).flatMap((g) => g.uids.map((uid) => core.unitById(S.game, uid).id)));
 
 // ───── 크기 맞추기
 function layout() {
@@ -146,7 +155,7 @@ function layout() {
   const H = stage.clientHeight;
   if (!W || !H) return;
   const wide = W / H >= 1.15;
-  const u = wide ? Math.min(W / 112, H / 63) : Math.min(W / 37.5, H / 68);
+  const u = wide ? Math.min(W / 112, H / 63) : Math.min(W / 37.5, H / 72);
   stage.style.setProperty('--u', `${u}px`);
   stage.style.setProperty('--t', `${clamp(Math.min(W / 37, H / 24), 4, 15)}px`);
   stage.dataset.layout = wide ? 'wide' : 'tall';
@@ -202,6 +211,9 @@ const scene = () => ({
   game: S.game,
   clock: S.clock,
   selected: S.selected,
+  kind: S.selected != null ? core.unitById(S.game, S.selected)?.id : null,
+  counts: countKinds(),
+  ready: readyKinds(),
   moving: S.moving,
   merge: S.merge ? { picks: S.merge.picks, candidates: new Set(core.mergeGroups(S.game).flatMap((g) => g.uids)), fresh: S.merge.fresh } : null,
   effects: S.effects,
@@ -342,6 +354,7 @@ function renderDetail() {
       unitBlock(def, 72),
       unitStats(def, core.boostOf(g, def.family), unit.haste),
       traitLine(def),
+      h('p', { class: 'note', text: sameText(def) }),
       h('div', { class: 'detail__buttons' },
         h('button', { type: 'button', class: 'btn', dataset: { key: 'move' }, 'aria-pressed': String(S.moving), onclick: toggleMoving }, S.moving ? '옮기기 취소' : '자리 옮기기'),
         h('button', { type: 'button', class: 'btn btn--ghost', dataset: { key: 'unselect' }, onclick: () => select(null) }, '선택 풀기'),
@@ -352,13 +365,69 @@ function renderDetail() {
   put(card, 
     h('p', { class: 'card__title', text: '하는 법' }),
     h('ul', { class: 'guide' },
-      h('li', { text: '뽑기로 일반 유닛을 얻는다. 유닛은 사거리 안의 적을 알아서 공격한다.' }),
       h('li', { text: `${mergeRuleText()}를 조합하면 다음 등급 1마리가 무작위로 나온다.` }),
       h('li', { text: '적을 처치해 얻은 골드로 계열을 강화한다.' }),
       h('li', { text: `적 ${LIVES}마리가 길 끝을 통과하면 게임 오버.` }),
       h('li', { text: '유닛을 누르면 능력과 사거리가 보인다.' }),
     ),
   );
+}
+
+// 같은 유닛이 몇 마리인지와 조합까지 남은 수
+function sameText(def) {
+  const n = countKinds().get(def.id) ?? 0;
+  if (def.grade >= GRADES.length - 1) return `같은 유닛 ${n}마리. 레전드는 조합하지 않습니다.`;
+  if (S.game.mergeRule === 'family') return `같은 유닛 ${n}마리.`;
+  return n >= MERGE_COUNT ? `같은 유닛 ${n}마리. 조합할 수 있습니다.` : `같은 유닛 ${n}마리. ${MERGE_COUNT - n}마리 더 모이면 조합할 수 있습니다.`;
+}
+
+// 가진 유닛을 등급(세로)과 갈래(가로)의 표로 세어 보여 준다. 조합할 수 있는 칸은 금색이다.
+function renderRoster() {
+  const g = S.game;
+  const counts = countKinds();
+  const ready = readyKinds();
+  const grades = GRADES.map((_, i) => i).filter((i) => i === 0 || UNIT_LIST.some((u) => u.grade === i && counts.get(u.id)));
+  const cells = [h('span', {}), ...FAMILIES.map((f) => h('span', { class: 'roster__family', style: { color: f.color }, text: f.name }))];
+  for (const gi of grades) {
+    cells.push(h('span', { class: 'roster__grade', style: { color: GRADES[gi].color }, text: GRADES[gi].name }));
+    for (const u of UNIT_LIST.filter((v) => v.grade === gi)) {
+      const n = counts.get(u.id) ?? 0;
+      if (!n) {
+        cells.push(h('span', { class: 'roster__none' }));
+        continue;
+      }
+      const can = ready.has(u.id);
+      cells.push(h('button', {
+        type: 'button', class: 'roster__unit', dataset: { key: `roster:${u.id}` }, 'data-ready': can, 'aria-pressed': String(S.selected != null && core.unitById(g, S.selected)?.id === u.id),
+        'aria-label': `${unitLabel(u)} ${n}마리${can ? ', 조합할 수 있음' : ''}`, title: u.name, onclick: () => pickKind(u.id),
+      }, figureCanvas(u.id, 26), h('b', { text: String(n) })));
+    }
+  }
+  put($('#roster-card'),
+    h('p', { class: 'card__title' }, '가진 유닛', h('span', { text: `${g.units.length}마리 · 자리 ${SLOTS.length}곳` })),
+    h('div', { class: 'roster__grid', role: 'group', 'aria-label': '가진 유닛. 세로는 등급, 가로는 갈래' }, cells),
+  );
+}
+
+// 표에서 유닛 종류를 누르면: 조합할 수 있으면 조합 화면에 그 묶음을 올리고, 아니면 그 유닛을 고른다.
+function pickKind(id) {
+  if (!active()) return;
+  const units = S.game.units.filter((u) => u.id === id);
+  if (!units.length) return;
+  const group = core.mergeGroups(S.game).find((gr) => gr.uids.includes(units[0].uid));
+  if (group && S.game.mergeRule !== 'family') {
+    S.merge = { picks: group.uids.slice(0, MERGE_COUNT) };
+    S.moving = false;
+    renderAll();
+    say(`조합. ${groupLabel(group)} ${MERGE_COUNT}마리를 골랐습니다.`);
+    return;
+  }
+  if (S.merge) return;
+  // 같은 종류가 여럿이면 누를 때마다 다음 유닛으로 넘어간다.
+  const at = units.findIndex((u) => u.uid === S.selected);
+  S.selected = units[(at + 1) % units.length].uid;
+  S.moving = false;
+  renderAll();
 }
 
 function renderUpgrades() {
@@ -434,10 +503,13 @@ function keepFocus(render) {
 
 function renderAll() {
   if (!S.game) return;
+  // 세로 배치에서는 가진 유닛 표와 유닛 정보가 같은 자리를 번갈아 쓴다.
+  stage.dataset.focus = S.merge || S.selected != null ? 'unit' : 'roster';
   keepFocus(() => {
     renderTop();
     renderActions();
     renderEnemy();
+    renderRoster();
     renderDetail();
     renderUpgrades();
     renderCells();
@@ -639,13 +711,16 @@ function drawOne() {
   const unit = core.drawUnit(S.game);
   bornFx(unit);
   if (!S.merge) {
-    S.selected = unit.uid;
+    S.selected = null; // 가진 유닛 표가 가려지지 않게 선택을 푼다
     S.moving = false;
   }
   S.focusSlot = unit.slot;
   save();
+  const def = core.defOf(unit);
+  const same = countKinds().get(unit.id);
+  toast(same > 1 ? `${def.name} · 같은 유닛 ${same}마리` : `${def.name} · ${gradeName(def.grade)} ${familyName(def.family)}`);
   renderAll();
-  say(`뽑은 유닛: ${unitLabel(core.defOf(unit))}. 남은 뽑기 ${S.game.draws}`);
+  say(`뽑은 유닛: ${unitLabel(def)}. 같은 유닛 ${same}마리. 남은 뽑기 ${S.game.draws}`);
   return unit;
 }
 
@@ -659,10 +734,12 @@ function drawAll() {
     n += 1;
   }
   if (!n) return 0;
-  if (!S.merge) S.selected = unit.uid;
+  if (!S.merge) S.selected = null;
   save();
+  const groups = core.mergeGroups(S.game).length;
+  toast(groups ? `${n}마리를 뽑았습니다 · 조합할 묶음 ${groups}개` : `${n}마리를 뽑았습니다`);
   renderAll();
-  say(`유닛 ${n}마리를 뽑았습니다.`);
+  say(`유닛 ${n}마리를 뽑았습니다. 조합할 수 있는 묶음 ${groups}개.`);
   return n;
 }
 
@@ -710,7 +787,7 @@ function confirmMerge(uids = S.merge?.picks) {
   for (const uid of uids) S.fx.delete(uid);
   bornFx(unit);
   S.lastMerged = unit.id;
-  S.selected = unit.uid;
+  S.selected = null;
   S.focusSlot = unit.slot;
   if (S.merge) {
     S.merge.picks = [];
@@ -814,7 +891,7 @@ function openHelp() {
     h('ul', {},
       h('li', { text: `라운드마다 적 ${ENEMIES_PER_ROUND}마리가 한 줄로 길을 따라옵니다. 적 ${LIVES}마리가 길 끝을 통과하면 게임 오버이고 1라운드부터 다시 합니다.` }),
       h('li', { text: `1라운드에는 일반 유닛을 ${FIRST_DRAWS}번, 그 뒤로는 라운드마다 ${DRAWS_PER_ROUND}번 뽑을 수 있습니다. 쓰지 않은 뽑기는 남습니다.` }),
-      h('li', { text: `${mergeRuleText()}를 조합하면 다음 등급 유닛 1마리가 무작위로 나옵니다. 등급은 일반, 레어, 에픽, 유니크, 레전드 순서입니다.` }),
+      h('li', { text: `${mergeRuleText()}를 조합하면 다음 등급 유닛 1마리가 무작위로 나옵니다. 등급은 일반, 레어, 에픽, 유니크, 레전드 순서입니다. 오른쪽 "가진 유닛" 표와 전장의 숫자로 같은 유닛이 몇 마리인지 볼 수 있습니다.` }),
       h('li', { text: `적을 처치하면 골드를 얻고, 골드로 정령형, 짐승형, 기계형 가운데 한 계열의 공격력을 ${Math.round(UPGRADE_STEP * 100)}%씩 올립니다.` }),
       h('li', { text: '유닛은 뽑으면 알아서 자리를 잡습니다. 유닛을 누른 뒤 빈 자리를 누르면 옮기고, "자리 옮기기"를 누른 뒤 다른 유닛을 누르면 서로 바뀝니다.' }),
       h('li', { text: '적은 라운드마다 생김새가 다르고 라운드가 오를수록 체력이 늘어납니다. 그 밖의 차이는 없습니다.' }),

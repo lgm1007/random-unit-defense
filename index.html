@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <main class="stage" id="stage" data-screen="title" data-layout="wide" aria-label="랜덤 유닛 디펜스. 유닛을 뽑고 조합해 길을 따라오는 적을 막는 게임">
+    <main class="stage" id="stage" data-screen="title" data-layout="wide" data-focus="roster" aria-label="랜덤 유닛 디펜스. 유닛을 뽑고 조합해 길을 따라오는 적을 막는 게임">
       <div class="frame" id="frame">
         <header class="top">
           <p class="top__round"><b id="top-round">라운드 1</b><span id="top-total"></span></p>
@@ -47,6 +47,7 @@
 
         <aside class="panel" id="panel">
           <section class="card enemy" id="enemy-card" aria-label="이번 라운드의 적"></section>
+          <section class="card roster" id="roster-card" aria-label="가진 유닛"></section>
           <section class="card detail" id="detail-card" aria-label="유닛 정보"></section>
           <section class="card upgrades" id="upgrade-card" aria-label="계열 강화"></section>
         </aside>

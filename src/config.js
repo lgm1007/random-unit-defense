@@ -10,17 +10,17 @@ export const MERGE_COUNT = 3; // 조합에 드는 유닛 수
 
 // ───── 조합 규칙
 // 조합할 수 있는 묶음은 mergeKey 가 같은 유닛들이다. 규칙을 바꾸려면 MERGE_RULE 한 줄만 바꾼다.
+//   'same'   : 똑같은 유닛(45종 가운데 같은 한 종) 3마리. 사용자가 정한 규칙이다
 //   'family' : 같은 등급이고 같은 계열(정령형·짐승형·기계형)인 유닛 3마리
-//   'same'   : 같은 등급이고 완전히 같은 유닛 3마리
-export const MERGE_RULE = 'family';
+export const MERGE_RULE = 'same';
 
 export function mergeKey(def, rule = MERGE_RULE) {
-  return rule === 'same' ? def.id : `${def.grade}:${def.family}`;
+  return rule === 'family' ? `${def.grade}:${def.family}` : def.id;
 }
 
 // ───── 이 게임에서 정한 규칙
 export const TOTAL_ROUNDS = 30; // 마지막 라운드
-export const DRAWS_PER_ROUND = 4; // 2라운드부터 라운드마다 받는 일반 유닛 뽑기
+export const DRAWS_PER_ROUND = 6; // 2라운드부터 라운드마다 받는 일반 유닛 뽑기
 export const UPGRADE_STEP = 0.15; // 계열 강화 한 단계가 올리는 공격력 비율
 export const UPGRADE_MAX = 20;
 export const upgradeCost = (level) => 20 + 10 * level; // level 단계에서 다음 단계로 가는 값

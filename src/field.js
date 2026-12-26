@@ -249,6 +249,15 @@ export function createField(canvas) {
         ctx.lineWidth = Math.max(2, c * 0.05);
         ctx.stroke();
       }
+      if (scene.kind === u.id && scene.selected !== u.uid && !scene.merge) {
+        // 고른 유닛과 똑같은 유닛
+        foot(u.slot, 1.12);
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+        ctx.lineWidth = Math.max(1.5, c * 0.03);
+        ctx.setLineDash([c * 0.08, c * 0.06]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
       if (scene.selected === u.uid && !scene.merge) {
         foot(u.slot, 1.16);
         ctx.fillStyle = 'rgba(255,255,255,0.28)';
@@ -282,6 +291,25 @@ export function createField(canvas) {
           ctx.lineTo(bx + (o - 0.028) * c, by + c * 0.045);
         }
         ctx.stroke();
+      }
+      const same = scene.counts?.get(u.id) ?? 0;
+      if (same >= 2 && !picked && !dim) {
+        // 똑같은 유닛이 몇 마리인지. 조합할 수 있으면 금색이다.
+        const ready = scene.ready?.has(u.id);
+        const bx = x - c * 0.35;
+        const by = fy - c * 0.02;
+        ctx.fillStyle = ready ? '#ffd45a' : '#1b1f2b';
+        ctx.beginPath();
+        ctx.arc(bx, by, c * 0.115, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = ready ? '#1b1f2b' : 'rgba(255,255,255,0.55)';
+        ctx.lineWidth = Math.max(1, c * 0.02);
+        ctx.stroke();
+        ctx.fillStyle = ready ? '#1b1f2b' : '#ffffff';
+        ctx.font = `800 ${c * 0.17}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(same), bx, by + c * 0.01);
       }
       if (picked) {
         const n = picks.indexOf(u.uid) + 1;
@@ -515,7 +543,7 @@ export function createField(canvas) {
     }
   }
 
-  // scene: { game, clock, selected, moving, merge: { candidates, picks }, effects, fx, reduced }
+  // scene: { game, clock, selected, kind, counts, ready, moving, merge: { candidates, picks, fresh }, effects, fx, reduced }
   function draw(scene) {
     if (!ground) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
