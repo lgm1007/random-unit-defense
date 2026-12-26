@@ -1,6 +1,6 @@
 // 전장을 캔버스에 그린다. 바닥과 길은 한 번만 그려 두고, 유닛과 적과 효과는 그때그때 그 위에 그린다.
-import { COLS, ROWS, PATH_POINTS } from './config.js';
-import { SLOTS, SEGMENTS, PATH_LENGTH, pathAt, cellX, cellY } from './path.js';
+import { COLS, ROWS, PATH_POINTS, LANDS } from './config.js';
+import { SLOTS, SEGMENTS, PATH_LENGTH, pathAt, slotX, slotY, slotLand, bySlotOrder } from './path.js';
 import { UNITS, GRADES } from './units.js';
 import { unitImage, enemyImage } from './sprites.js';
 
@@ -35,11 +35,37 @@ export function createField(canvas) {
   let ratio = 1;
   let ground = null;
 
+  let ox = 0; // 칸 (0, 0) 의 왼쪽 위가 캔버스에서 놓이는 곳
+  let oy = 0;
+
   const px = (v) => (v + 0.5) * cell;
 
   function pathLine(g) {
     g.beginPath();
-    PATH_POINTS.forEach(([x, y], i) => (i ? g.lineTo(px(x), px(y)) : g.moveTo(px(x), px(y))));
+    PATH_POINTS.forEach(([x, y], i) => {
+      // 들어오는 쪽과 나가는 쪽은 캔버스 끝까지 잇는다.
+      let tx = px(x);
+      let ty = px(y);
+      if (i === 0) tx = Math.min(tx, -ox - cell);
+      if (i === PATH_POINTS.length - 1) ty = Math.min(ty, -oy - cell);
+      if (i) g.lineTo(tx, ty);
+      else g.moveTo(tx, ty);
+    });
+  }
+
+  // 땅의 네모. 맵 가장자리에 닿은 변은 캔버스 밖까지 늘린다.
+  function landRect(land) {
+    const gap = cell * 0.07;
+    const far = Math.max(W, H) + cell;
+    let x0 = (land.x) * cell + gap;
+    let y0 = (land.y) * cell + gap;
+    let x1 = (land.x + land.w) * cell - gap;
+    let y1 = (land.y + land.h) * cell - gap;
+    if (land.x <= 0) x0 = -far;
+    if (land.y <= 0) y0 = -far;
+    if (land.x + land.w >= COLS) x1 = far;
+    if (land.y + land.h >= ROWS) y1 = far;
+    return [x0, y0, x1 - x0, y1 - y0];
   }
 
   function paintGround() {
@@ -48,74 +74,47 @@ export function createField(canvas) {
     ground.height = canvas.height;
     const g = ground.getContext('2d');
     g.scale(ratio, ratio);
+    g.translate(ox, oy);
     const c = cell;
-    // 풀밭
-    const base = g.createLinearGradient(0, 0, 0, H);
-    base.addColorStop(0, '#3f7255');
-    base.addColorStop(1, '#35634b');
-    g.fillStyle = base;
-    g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 90; i += 1) {
-      g.fillStyle = i % 3 ? 'rgba(255,255,255,0.028)' : 'rgba(10,30,20,0.06)';
+    const left = -ox;
+    const top = -oy;
+    // 바닥은 모두 흙길이다. 적이 지나지 않는 길은 이 색 그대로 남는다.
+    const dirt = g.createLinearGradient(0, top, 0, top + H);
+    dirt.addColorStop(0, '#a08d68');
+    dirt.addColorStop(1, '#94815e');
+    g.fillStyle = dirt;
+    g.fillRect(left, top, W, H);
+    for (let i = 0; i < 220; i += 1) {
+      g.fillStyle = i % 2 ? 'rgba(70,56,36,0.16)' : 'rgba(255,240,200,0.1)';
       g.beginPath();
-      g.ellipse(noise(i) * W, noise(i + 200) * H, (0.5 + noise(i + 400) * 1.2) * c, (0.3 + noise(i + 600) * 0.6) * c, noise(i + 800) * 3, 0, TAU);
+      g.ellipse(left + noise(i + 5000) * W, top + noise(i + 5300) * H, c * (0.03 + noise(i + 5600) * 0.06), c * 0.03, 0, 0, TAU);
       g.fill();
     }
-    for (let i = 0; i < 260; i += 1) {
-      const x = noise(i + 1000) * W;
-      const y = noise(i + 1300) * H;
-      g.strokeStyle = i % 2 ? 'rgba(160,220,150,0.22)' : 'rgba(20,50,35,0.25)';
-      g.lineWidth = Math.max(1, c * 0.02);
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x + c * 0.03, y - c * 0.08);
-      g.stroke();
-    }
-    // 자리: 유닛이 설 곳을 옅은 타원으로 표시한다
-    for (const s of SLOTS) {
-      g.beginPath();
-      g.ellipse(px(cellX(s)), px(cellY(s)) + c * FOOT, c * 0.36, c * 0.125, 0, 0, TAU);
-      g.fillStyle = 'rgba(12,36,26,0.2)';
-      g.fill();
-      g.strokeStyle = 'rgba(255,255,255,0.13)';
-      g.lineWidth = Math.max(1, c * 0.018);
-      g.stroke();
-    }
-    // 길
+    // 적이 지나는 길
     g.lineJoin = 'round';
     g.lineCap = 'butt';
-    pathLine(g);
-    g.strokeStyle = 'rgba(15,30,22,0.35)';
-    g.lineWidth = c * 0.96;
-    g.stroke();
-    pathLine(g);
-    g.strokeStyle = '#8a7350';
-    g.lineWidth = c * 0.86;
-    g.stroke();
-    pathLine(g);
-    g.strokeStyle = '#dcc79a';
-    g.lineWidth = c * 0.74;
-    g.stroke();
-    pathLine(g);
-    g.strokeStyle = '#e7d5ab';
-    g.lineWidth = c * 0.5;
-    g.stroke();
+    for (const [color, width] of [['rgba(50,38,22,0.4)', 0.98], ['#8a7350', 0.9], ['#dcc79a', 0.78], ['#e9d8ae', 0.54]]) {
+      pathLine(g);
+      g.strokeStyle = color;
+      g.lineWidth = c * width;
+      g.stroke();
+    }
     // 자갈
-    for (let i = 0; i < 150; i += 1) {
+    for (let i = 0; i < 110; i += 1) {
       const p = pathAt(noise(i + 2000) * PATH_LENGTH);
-      const ox = (noise(i + 2300) - 0.5) * 0.6;
-      const oy = (noise(i + 2600) - 0.5) * 0.6;
+      const o = (noise(i + 2300) - 0.5) * 0.6;
       g.fillStyle = i % 2 ? 'rgba(120,96,62,0.28)' : 'rgba(255,255,255,0.22)';
       g.beginPath();
-      g.ellipse(px(p.x + (p.dx ? 0 : ox)), px(p.y + (p.dy ? 0 : oy)), c * (0.02 + noise(i + 2900) * 0.03), c * 0.022, 0, 0, TAU);
+      g.ellipse(px(p.x + (p.dx ? 0 : o)), px(p.y + (p.dy ? 0 : o)), c * (0.02 + noise(i + 2900) * 0.03), c * 0.022, 0, 0, TAU);
       g.fill();
     }
     // 가는 방향
-    g.fillStyle = 'rgba(120,96,62,0.42)';
+    g.fillStyle = 'rgba(120,96,62,0.5)';
     for (const s of SEGMENTS) {
-      for (let t = 1.5; t < s.len - 0.6; t += 2) {
+      for (let t = s.len % 2 ? 1.5 : 1; t < s.len - 0.4; t += 1.5) {
         const x = px(s.x0 + s.dx * t);
         const y = px(s.y0 + s.dy * t);
+        if (x < left + c * 0.4 || y < top + c * 0.6) continue;
         g.save();
         g.translate(x, y);
         g.rotate(Math.atan2(s.dy, s.dx));
@@ -129,26 +128,99 @@ export function createField(canvas) {
         g.restore();
       }
     }
-    // 들어오는 굴(왼쪽)
-    const [ex, ey] = PATH_POINTS[0];
-    const gy = px(ey);
-    const hole = g.createRadialGradient(0, gy, c * 0.05, 0, gy, c * 0.62);
+    // 땅: 길보다 조금 높은 풀밭
+    LANDS.forEach((land, li) => {
+      const [x, y, w, h] = landRect(land);
+      const r = c * 0.16;
+      g.beginPath();
+      g.roundRect(x, y + c * 0.07, w, h, r);
+      g.fillStyle = 'rgba(40,30,18,0.45)';
+      g.fill();
+      g.beginPath();
+      g.roundRect(x, y, w, h, r);
+      g.fillStyle = '#2b5540';
+      g.fill();
+      g.save();
+      g.beginPath();
+      g.roundRect(x + c * 0.045, y + c * 0.04, w - c * 0.09, h - c * 0.1, r * 0.8);
+      g.clip();
+      const grass = g.createLinearGradient(0, top, 0, top + H);
+      grass.addColorStop(0, '#43795a');
+      grass.addColorStop(1, '#386a4f');
+      g.fillStyle = grass;
+      g.fillRect(left, top, W, H);
+      const bx = Math.max(x, left);
+      const by = Math.max(y, top);
+      const bw = Math.min(x + w, left + W) - bx;
+      const bh = Math.min(y + h, top + H) - by;
+      const area = (bw * bh) / (c * c);
+      for (let i = 0; i < area * 1.1; i += 1) {
+        const k = li * 977 + i;
+        g.fillStyle = i % 3 ? 'rgba(255,255,255,0.03)' : 'rgba(10,30,20,0.07)';
+        g.beginPath();
+        g.ellipse(bx + noise(k) * bw, by + noise(k + 200) * bh, (0.4 + noise(k + 400) * 0.8) * c, (0.25 + noise(k + 600) * 0.4) * c, noise(k + 800) * 3, 0, TAU);
+        g.fill();
+      }
+      for (let i = 0; i < area * 3.2; i += 1) {
+        const k = li * 977 + i;
+        const tx = bx + noise(k + 1000) * bw;
+        const ty = by + noise(k + 1300) * bh;
+        g.strokeStyle = i % 2 ? 'rgba(160,220,150,0.22)' : 'rgba(20,50,35,0.25)';
+        g.lineWidth = Math.max(1, c * 0.02);
+        g.beginPath();
+        g.moveTo(tx, ty);
+        g.lineTo(tx + c * 0.03, ty - c * 0.08);
+        g.stroke();
+      }
+      // 자리가 없는 바깥쪽에는 덤불을 둔다
+      for (let i = 0; i < 26; i += 1) {
+        const k = li * 613 + i;
+        const tx = bx + noise(k + 3000) * bw;
+        const ty = by + noise(k + 3300) * bh;
+        if (tx > -c * 0.75 && tx < (COLS + 0.75) * c && ty > -c * 0.6 && ty < (ROWS + 0.75) * c) continue;
+        const s = c * (0.16 + noise(k + 3600) * 0.14);
+        g.fillStyle = '#2a5a41';
+        g.beginPath();
+        g.arc(tx - s * 0.6, ty, s * 0.8, 0, TAU);
+        g.arc(tx + s * 0.6, ty, s * 0.8, 0, TAU);
+        g.arc(tx, ty - s * 0.5, s, 0, TAU);
+        g.fill();
+        g.fillStyle = 'rgba(150,210,140,0.35)';
+        g.beginPath();
+        g.arc(tx - s * 0.2, ty - s * 0.75, s * 0.42, 0, TAU);
+        g.fill();
+      }
+      g.restore();
+    });
+    // 자리: 유닛이 설 곳을 옅은 타원으로 표시한다
+    for (const s of SLOTS) {
+      g.beginPath();
+      g.ellipse(px(slotX(s)), px(slotY(s)) + c * FOOT, c * 0.36, c * 0.125, 0, 0, TAU);
+      g.fillStyle = 'rgba(12,36,26,0.22)';
+      g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.15)';
+      g.lineWidth = Math.max(1, c * 0.018);
+      g.stroke();
+    }
+    // 들어오는 굴(왼쪽 끝)
+    const gy = px(PATH_POINTS[0][1]);
+    const hole = g.createRadialGradient(left, gy, c * 0.05, left, gy, c * 0.62);
     hole.addColorStop(0, '#120c1c');
     hole.addColorStop(0.7, '#2a1c3f');
     hole.addColorStop(1, 'rgba(60,40,90,0)');
     g.fillStyle = hole;
     g.beginPath();
-    g.ellipse(0, gy, c * 0.42, c * 0.6, 0, 0, TAU);
+    g.ellipse(left, gy, c * 0.42, c * 0.56, 0, 0, TAU);
     g.fill();
     g.strokeStyle = '#6b5a86';
     g.lineWidth = c * 0.07;
     g.beginPath();
-    g.ellipse(0, gy, c * 0.34, c * 0.5, 0, -Math.PI / 2, Math.PI / 2);
+    g.ellipse(left, gy, c * 0.34, c * 0.47, 0, -Math.PI / 2, Math.PI / 2);
     g.stroke();
-    void ex;
-    // 나가는 문(위쪽)
-    const [ox2] = PATH_POINTS[PATH_POINTS.length - 1];
-    const gx = px(ox2);
+    // 나가는 문(위쪽 끝)
+    const gx = px(PATH_POINTS[PATH_POINTS.length - 1][0]);
+    g.save();
+    g.translate(0, top);
     g.fillStyle = '#3a2a1c';
     g.fillRect(gx - c * 0.37, 0, c * 0.74, c * 0.2);
     for (const side of [-1, 1]) {
@@ -178,6 +250,7 @@ export function createField(canvas) {
     g.closePath();
     g.fill();
     g.stroke();
+    g.restore();
   }
 
   function resize(cssW, cssH) {
@@ -185,6 +258,8 @@ export function createField(canvas) {
     W = cssW;
     H = cssH;
     cell = Math.min(W / COLS, H / ROWS);
+    ox = (W - cell * COLS) / 2;
+    oy = (H - cell * ROWS) / 2;
     canvas.width = Math.max(1, Math.round(W * ratio));
     canvas.height = Math.max(1, Math.round(H * ratio));
     paintGround();
@@ -203,7 +278,7 @@ export function createField(canvas) {
   // 유닛의 발밑 타원
   function foot(slot, k = 1) {
     ctx.beginPath();
-    ctx.ellipse(px(cellX(slot)), px(cellY(slot)) + cell * FOOT, cell * 0.45 * k, cell * 0.155 * k, 0, 0, TAU);
+    ctx.ellipse(px(slotX(slot)), px(slotY(slot)) + cell * FOOT, cell * 0.45 * k, cell * 0.155 * k, 0, 0, TAU);
   }
 
   function drawUnits(scene) {
@@ -212,10 +287,10 @@ export function createField(canvas) {
     const picks = scene.merge ? scene.merge.picks : null;
     const candidates = scene.merge ? scene.merge.candidates : null;
     // 아래 줄의 유닛이 위 줄을 가리도록 위에서부터 그린다.
-    const order = [...game.units].sort((a, b) => a.slot - b.slot);
+    const order = [...game.units].sort((a, b) => bySlotOrder(a.slot, b.slot));
     for (const u of order) {
-      const x = px(cellX(u.slot));
-      const fy = px(cellY(u.slot)) + c * FOOT; // 발밑
+      const x = px(slotX(u.slot));
+      const fy = px(slotY(u.slot)) + c * FOOT; // 발밑
       const fx = scene.fx?.get(u.uid);
       let scale = 1;
       let dx = 0;
@@ -335,18 +410,20 @@ export function createField(canvas) {
     const u = scene.game.units.find((v) => v.uid === scene.selected);
     if (!u || scene.merge) return;
     const def = UNITS[u.id];
-    const x = px(cellX(u.slot));
-    const y = px(cellY(u.slot));
+    const x = px(slotX(u.slot));
+    const y = px(slotY(u.slot));
     ctx.beginPath();
     ctx.arc(x, y, def.range * cell, 0, TAU);
     ctx.fillStyle = 'rgba(255,255,255,0.07)';
     ctx.fill();
     ring(x, y, def.range * cell, 'rgba(255,255,255,0.6)', Math.max(1, cell * 0.025), [cell * 0.12, cell * 0.1]);
     if (def.trait.kind === 'aura') {
+      // 박자가 닿는 땅
+      const [lx, ly, lw, lh] = landRect(slotLand(u.slot));
       ctx.beginPath();
-      ctx.roundRect(x - cell * 1.5, y - cell * 1.5, cell * 3, cell * 3, cell * 0.3);
-      ctx.strokeStyle = 'rgba(255,214,90,0.8)';
-      ctx.lineWidth = Math.max(1.5, cell * 0.03);
+      ctx.roundRect(lx, ly, lw, lh, cell * 0.16);
+      ctx.strokeStyle = 'rgba(255,214,90,0.85)';
+      ctx.lineWidth = Math.max(1.5, cell * 0.04);
       ctx.stroke();
     }
   }
@@ -534,11 +611,11 @@ export function createField(canvas) {
         ctx.globalAlpha = 1;
       } else if (f.type === 'leak') {
         const [gx] = PATH_POINTS[PATH_POINTS.length - 1];
-        const g = ctx.createRadialGradient(px(gx), 0, 0, px(gx), 0, c * 2.2);
+        const g = ctx.createRadialGradient(px(gx), -oy, 0, px(gx), -oy, c * 2.2);
         g.addColorStop(0, `rgba(255,70,70,${0.75 * a})`);
         g.addColorStop(1, 'rgba(255,70,70,0)');
         ctx.fillStyle = g;
-        ctx.fillRect(px(gx) - c * 2.2, 0, c * 4.4, c * 2.2);
+        ctx.fillRect(px(gx) - c * 2.2, -oy, c * 4.4, c * 2.2);
       }
     }
   }
@@ -548,7 +625,7 @@ export function createField(canvas) {
     if (!ground) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(ground, 0, 0);
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.setTransform(ratio, 0, 0, ratio, ox * ratio, oy * ratio);
     if (scene.moving || (scene.selected != null && !scene.merge)) {
       // 옮길 수 있는 빈 자리를 옅게 보여 준다
       const used = new Set(scene.game.units.map((u) => u.slot));
@@ -565,7 +642,7 @@ export function createField(canvas) {
     drawEffects(scene);
   }
 
-  return { resize, draw, get cell() { return cell; }, get width() { return W; }, get height() { return H; } };
+  return { resize, draw, get cell() { return cell; }, get width() { return W; }, get height() { return H; }, get ox() { return ox; }, get oy() { return oy; } };
 }
 
 export const shotDuration = (line) => SHOTS[line]?.dur ?? 0.2;

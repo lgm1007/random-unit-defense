@@ -1,11 +1,11 @@
 // 화면 흐름, 입력, 저장, 바깥 창에 보내는 메시지, 확인용 API.
 import {
-  CHANNEL, LIVES, TOTAL_ROUNDS, MERGE_COUNT, COLS, ROWS, UPGRADE_STEP, UPGRADE_MAX, DRAWS_PER_ROUND, FIRST_DRAWS, ENEMIES_PER_ROUND, TICK,
+  CHANNEL, LIVES, TOTAL_ROUNDS, MERGE_COUNT, UPGRADE_STEP, UPGRADE_MAX, DRAWS_PER_ROUND, FIRST_DRAWS, ENEMIES_PER_ROUND, TICK,
 } from './config.js';
 import { UNITS, UNIT_LIST, GRADES, FAMILIES, TRAIT_NAMES, fmt, familyOf } from './units.js';
 import { roundSetup } from './rounds.js';
 import * as core from './core.js';
-import { PATH_CELLS, SLOTS, cellX, cellY, pathAt } from './path.js';
+import { SLOTS, slotX, slotY, slotPlace, slotLand, bySlotOrder, pathAt } from './path.js';
 import { parseSeed, newSeed } from './rng.js';
 import { createField, shotDuration } from './field.js';
 import { unitCanvas, figureCanvas, enemyCanvas } from './sprites.js';
@@ -43,7 +43,7 @@ const urlRound = params.has('round') ? clamp(Number(params.get('round')) | 0, 1,
 const testMode = urlSeed !== null || urlRound !== null; // 이 옵션으로 열면 저장을 읽지도 쓰지도 않는다
 
 // ───── 저장
-const SAVE_KEY = `${CHANNEL}:save:v1`;
+const SAVE_KEY = `${CHANNEL}:save:v2`; // v1 은 자리 번호가 다른 예전 전장의 진행이다
 const BEST_KEY = `${CHANNEL}:best:v1`;
 function readStore(key) {
   try {
@@ -163,25 +163,31 @@ function layout() {
   stage.toggleAttribute('data-tiny', tiny);
   $('#title-small').hidden = !tiny;
   const el = $('#field');
-  if (el.clientWidth && el.clientHeight) field.resize(el.clientWidth, el.clientHeight);
+  if (el.clientWidth && el.clientHeight) {
+    field.resize(el.clientWidth, el.clientHeight);
+    placeCells();
+  }
   if (S.screen === 'title') paintTitle();
   drawField();
 }
 
 // ───── 대기 화면의 배경: 전장의 한 장면을 틀에 꽉 차게 그린다
+// [유닛, 자리 번호]. 자리 번호는 땅마다 6개씩(가운데는 4개) 이어진다.
 const TITLE_UNITS = [
-  ['flame-3', 6, 2], ['tempo-2', 7, 2], ['claw-4', 8, 2], ['frost-2', 9, 2],
-  ['storm-5', 6, 3], ['rapid-3', 7, 3], ['venom-2', 8, 3], ['cannon-1', 9, 3],
-  ['horn-1', 6, 4], ['flame-1', 7, 4], ['claw-1', 8, 4], ['frost-4', 9, 4],
-  ['venom-3', 3, 2], ['rapid-1', 4, 2], ['storm-1', 3, 4], ['horn-2', 4, 4], ['cannon-3', 1, 2],
-  ['tempo-1', 11, 3], ['frost-1', 4, 6], ['claw-2', 8, 6], ['storm-2', 7, 0], ['flame-2', 0, 4], ['horn-3', 11, 0], ['rapid-2', 1, 6],
+  ['storm-5', 24], ['flame-3', 25], ['claw-4', 26], ['rapid-3', 27],
+  ['cannon-1', 7], ['frost-2', 9], ['tempo-2', 10], ['venom-2', 11],
+  ['frost-4', 20], ['horn-1', 21], ['flame-1', 22], ['claw-1', 23],
+  ['venom-3', 28], ['storm-1', 29], ['rapid-1', 31],
+  ['horn-2', 40], ['cannon-3', 41], ['tempo-1', 42], ['frost-1', 44],
+  ['claw-2', 34], ['storm-2', 35], ['flame-2', 36],
+  ['horn-3', 5], ['rapid-2', 2], ['venom-1', 46], ['cannon-2', 15],
 ];
 
 function titleScene() {
-  const units = TITLE_UNITS.map(([id, x, y], i) => ({ uid: i + 1, id, slot: y * COLS + x, cd: 0, haste: 0 }));
+  const units = TITLE_UNITS.map(([id, slot], i) => ({ uid: i + 1, id, slot, cd: 0, haste: 0 }));
   const enemies = [];
-  for (let i = 0; i < 14; i += 1) {
-    const e = { eid: i + 1, look: 11, hp: 100 - ((i * 37) % 60), maxHp: 100, dist: 2.2 + i * 1.5, slowT: 0, poisonT: 0, stunT: 0 };
+  for (let i = 0; i < 12; i += 1) {
+    const e = { eid: i + 1, look: 11, hp: 100 - ((i * 37) % 60), maxHp: 100, dist: 2.4 + i * 1.4, slowT: 0, poisonT: 0, stunT: 0 };
     pathAt(e.dist, e);
     enemies.push(e);
   }
@@ -195,15 +201,11 @@ function paintTitle() {
   const ratio = Math.min(3, window.devicePixelRatio || 1);
   canvas.width = Math.round(W * ratio);
   canvas.height = Math.round(H * ratio);
-  const cell = Math.max(W / COLS, H / ROWS);
-  const fw = cell * COLS;
-  const fh = cell * ROWS;
   const off = document.createElement('canvas');
   const view = createField(off);
-  view.resize(fw, fh);
+  view.resize(W, H);
   view.draw(titleScene());
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(off, ((W - fw) / 2) * ratio, ((H - fh) / 2) * ratio, fw * ratio, fh * ratio);
+  canvas.getContext('2d').drawImage(off, 0, 0, canvas.width, canvas.height);
 }
 
 // ───── 그리기
@@ -458,13 +460,20 @@ function renderUpgrades() {
 
 // ───── 전장의 칸(단추)
 function buildCells() {
-  const box = $('#cells');
-  const items = [];
-  for (let i = 0; i < COLS * ROWS; i += 1) {
-    if (PATH_CELLS.has(i)) items.push(h('span', {}));
-    else items.push(h('button', { type: 'button', class: 'cell', tabindex: '-1', dataset: { slot: String(i), key: `cell:${i}` }, onclick: () => onCell(i), onfocus: () => { S.focusSlot = i; } }));
+  const order = [...SLOTS].sort(bySlotOrder);
+  $('#cells').replaceChildren(...order.map((i) => h('button', { type: 'button', class: 'cell', tabindex: '-1', dataset: { slot: String(i), key: `cell:${i}` }, onclick: () => onCell(i), onfocus: () => { S.focusSlot = i; } })));
+}
+
+// 단추를 캔버스에 그린 자리 위에 놓는다.
+function placeCells() {
+  const c = field.cell;
+  for (const el of $('#cells').children) {
+    const slot = Number(el.dataset.slot);
+    el.style.left = `${field.ox + slotX(slot) * c}px`;
+    el.style.top = `${field.oy + slotY(slot) * c}px`;
+    el.style.width = `${c}px`;
+    el.style.height = `${c}px`;
   }
-  box.replaceChildren(...items);
 }
 
 function renderCells() {
@@ -472,10 +481,9 @@ function renderCells() {
   const bySlot = new Map(g.units.map((u) => [u.slot, u]));
   if (!bySlot.has(S.focusSlot) && g.units.length && document.activeElement?.dataset?.slot == null) S.focusSlot = g.units[0].slot;
   for (const el of $('#cells').children) {
-    if (el.tagName !== 'BUTTON') continue;
     const slot = Number(el.dataset.slot);
     const unit = bySlot.get(slot);
-    const where = `${cellX(slot) + 1}열 ${cellY(slot) + 1}행`;
+    const where = `${slotLand(slot).name} 땅 ${slotPlace(slot).row + 1}행 ${slotPlace(slot).col + 1}열`;
     let label = `${where}, 빈 자리`;
     if (unit) {
       const def = core.defOf(unit);
@@ -525,7 +533,7 @@ function addEffect(effect) {
 }
 
 function popAt(slot, color) {
-  addEffect({ type: 'pop', x: cellX(slot), y: cellY(slot), color, dur: 0.5 });
+  addEffect({ type: 'pop', x: slotX(slot), y: slotY(slot), color, dur: 0.5 });
 }
 
 function bornFx(unit) {
@@ -890,13 +898,14 @@ function openHelp() {
   openModal('도움말', [
     h('ul', {},
       h('li', { text: `라운드마다 적 ${ENEMIES_PER_ROUND}마리가 한 줄로 길을 따라옵니다. 적 ${LIVES}마리가 길 끝을 통과하면 게임 오버이고 1라운드부터 다시 합니다.` }),
+      h('li', { text: '유닛은 네모난 땅 아홉 곳에 섭니다. 바깥 여덟 곳은 6마리, 가운데는 4마리가 설 수 있고 적은 땅 사이의 길로 지나갑니다.' }),
       h('li', { text: `1라운드에는 일반 유닛을 ${FIRST_DRAWS}번, 그 뒤로는 라운드마다 ${DRAWS_PER_ROUND}번 뽑을 수 있습니다. 쓰지 않은 뽑기는 남습니다.` }),
       h('li', { text: `${mergeRuleText()}를 조합하면 다음 등급 유닛 1마리가 무작위로 나옵니다. 등급은 일반, 레어, 에픽, 유니크, 레전드 순서입니다. 오른쪽 "가진 유닛" 표와 전장의 숫자로 같은 유닛이 몇 마리인지 볼 수 있습니다.` }),
       h('li', { text: `적을 처치하면 골드를 얻고, 골드로 정령형, 짐승형, 기계형 가운데 한 계열의 공격력을 ${Math.round(UPGRADE_STEP * 100)}%씩 올립니다.` }),
       h('li', { text: '유닛은 뽑으면 알아서 자리를 잡습니다. 유닛을 누른 뒤 빈 자리를 누르면 옮기고, "자리 옮기기"를 누른 뒤 다른 유닛을 누르면 서로 바뀝니다.' }),
       h('li', { text: '적은 라운드마다 생김새가 다르고 라운드가 오를수록 체력이 늘어납니다. 그 밖의 차이는 없습니다.' }),
       h('li', { text: '뽑기, 조합, 강화, 자리 옮기기는 전투 중에도 할 수 있습니다.' }),
-      h('li', { text: '키보드: D 뽑기, A 모두 뽑기, C 조합, R 라운드 시작, 1·2·3 계열 강화, M 자리 옮기기, P 멈춤, Esc 닫기. 전장 안에서는 방향키로 칸을 옮깁니다.' }),
+      h('li', { text: '키보드: D 뽑기, A 모두 뽑기, C 조합, R 라운드 시작, 1·2·3 계열 강화, M 자리 옮기기, P 멈춤, Esc 닫기. 전장 안에서는 방향키로 자리를 옮깁니다.' }),
       h('li', { text: testMode ? '지금은 진행이 저장되지 않습니다.' : '준비 단계의 진행은 이 브라우저에 저장됩니다.' }),
     ),
   ], [h('button', { type: 'button', class: 'btn btn--primary', onclick: closeModal }, '닫기')]);
@@ -1058,7 +1067,7 @@ window.randomUnitDefense = {
   get units() {
     return S.game ? S.game.units.map((u) => {
       const def = core.defOf(u);
-      return { uid: u.uid, id: u.id, name: def.name, grade: gradeName(def.grade), family: def.family, slot: u.slot, x: cellX(u.slot), y: cellY(u.slot) };
+      return { uid: u.uid, id: u.id, name: def.name, grade: gradeName(def.grade), family: def.family, slot: u.slot, x: slotX(u.slot), y: slotY(u.slot) };
     }) : [];
   },
   get enemies() { return S.game ? S.game.enemies.map((e) => ({ hp: Math.round(e.hp * 10) / 10, dist: Math.round(e.dist * 100) / 100, x: e.x, y: e.y })) : []; },

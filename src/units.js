@@ -98,7 +98,7 @@ function describe(u) {
     case 'rapid':
       return '약한 탄을 쉬지 않고 쏜다.';
     case 'aura':
-      return `둘레 여덟 칸에 있는 유닛의 공격 속도를 ${pct(t.haste)} 올린다.`;
+      return `같은 땅에 선 유닛의 공격 속도를 ${pct(t.haste)} 올린다.`;
     default:
       return '';
   }

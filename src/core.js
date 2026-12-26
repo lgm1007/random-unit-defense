@@ -7,7 +7,7 @@ import {
 import { UNITS, GRADES, FAMILIES, unitsOfGrade } from './units.js';
 import { roundSetup } from './rounds.js';
 import { next, mixSeed } from './rng.js';
-import { pathAt, PATH_LENGTH, SLOTS, isSlot, coverage, neighbors, cellX, cellY } from './path.js';
+import { pathAt, PATH_LENGTH, SLOTS, isSlot, coverage, neighbors, slotX, slotY } from './path.js';
 
 export function createGame(seed = 1, options = {}) {
   const s = seed >>> 0;
@@ -46,7 +46,7 @@ export function freeSlots(state) {
   return SLOTS.filter((s) => !used.has(s));
 }
 
-// 박자 유닛 둘레 여덟 칸의 유닛은 공격이 빨라진다. 여럿이 겹치면 가장 큰 값만 쓴다.
+// 박자 유닛과 같은 땅에 선 유닛은 공격이 빨라진다. 여럿이 겹치면 가장 큰 값만 쓴다.
 export function refreshAura(state) {
   const bySlot = new Map(state.units.map((u) => [u.slot, u]));
   for (const u of state.units) u.haste = 0;
@@ -61,7 +61,7 @@ export function refreshAura(state) {
 }
 
 // 새 유닛이 설 자리. 빈 자리 가운데 그 유닛의 사거리로 길을 가장 길게 덮는 곳을 고른다.
-// 박자 유닛은 둘레에 센 유닛이 많은 곳을 고른다.
+// 박자 유닛은 같은 땅에 센 유닛이 많은 곳을 고른다.
 export function bestSlot(state, def, free = freeSlots(state)) {
   if (!free.length) return -1;
   const bySlot = new Map(state.units.map((u) => [u.slot, u]));
@@ -217,8 +217,8 @@ function slowDown(e, amount, duration) {
 
 // 사거리 안에서 가장 앞선 적. 중독과 감속은 아직 걸리지 않은 적을 먼저 노린다.
 function pickTarget(state, unit, def) {
-  const x = cellX(unit.slot);
-  const y = cellY(unit.slot);
+  const x = slotX(unit.slot);
+  const y = slotY(unit.slot);
   const r2 = def.range * def.range;
   const kind = def.trait.kind;
   let best = null;
@@ -248,8 +248,8 @@ function fire(state, unit, def, target, events) {
     crit = true;
   }
   target.hp -= dmg;
-  const ux = cellX(unit.slot);
-  const uy = cellY(unit.slot);
+  const ux = slotX(unit.slot);
+  const uy = slotY(unit.slot);
   const shot = events ? { type: 'shot', uid: unit.uid, line: def.line, grade: def.grade, x0: ux, y0: uy, x1: target.x, y1: target.y, crit, dealt: dmg } : null;
   if (t.kind === 'splash') {
     const r2 = t.radius * t.radius;

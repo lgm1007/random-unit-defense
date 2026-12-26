@@ -41,8 +41,8 @@ export const TUNING = {
   hpBase: 8, // 체력에 더해지는 바닥
   hpScale: 7, // 라운드 번호의 거듭제곱에 곱하는 값
   hpPower: 1.9,
-  speed: 2.0, // 적이 1초에 가는 칸 수
-  spacing: 1.1, // 적 사이의 간격(칸)
+  speed: 1.45, // 적이 1초에 가는 칸 수
+  spacing: 0.9, // 적 사이의 간격(칸)
 };
 
 export const baseHp = (round) => TUNING.hpBase + TUNING.hpScale * round ** TUNING.hpPower;

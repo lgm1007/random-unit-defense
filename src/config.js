@@ -28,17 +28,31 @@ export const upgradeCost = (level) => 20 + 10 * level; // level 단계에서 다
 export const TICK = 1 / 30; // 계산 한 번이 나아가는 시간(초). 화면 주사율과 무관하게 결과가 같다
 
 // ───── 전장
-export const COLS = 12;
-export const ROWS = 7;
-// 길의 꺾이는 점(칸 좌표, 칸의 가운데). 오른쪽 → 위 → 왼쪽 → 아래 → 왼쪽 → 위 순서로 꺾인다.
-// 왼쪽 가장자리 밖에서 들어와 위쪽 가장자리 밖으로 나간다. y 는 아래로 갈수록 커진다.
-export const PATH_POINTS = [
-  [-1, 5],
-  [10, 5],
-  [10, 1],
-  [5, 1],
-  [5, 3],
-  [2, 3],
-  [2, -1],
+// 유닛을 세우는 네모난 땅 아홉 곳이 3 × 3 으로 놓이고, 땅과 땅 사이가 길이다.
+// 좌표는 칸 단위이고 칸의 가운데가 정수다. y 는 아래로 갈수록 커진다.
+export const COLS = 11;
+export const ROWS = 8;
+// 땅: x, y 는 왼쪽 위 자리의 좌표, w × h 는 자리 수. 바깥 여덟 곳은 6자리, 가운데는 4자리다.
+export const LANDS = [
+  { key: '11', name: '11시', x: 0, y: 0, w: 3, h: 2 },
+  { key: '12', name: '12시', x: 4, y: 0, w: 3, h: 2 },
+  { key: '1', name: '1시', x: 8, y: 0, w: 3, h: 2 },
+  { key: '9', name: '9시', x: 0, y: 3, w: 3, h: 2 },
+  { key: 'c', name: '가운데', x: 4.5, y: 3, w: 2, h: 2 },
+  { key: '3', name: '3시', x: 8, y: 3, w: 3, h: 2 },
+  { key: '7', name: '7시', x: 0, y: 6, w: 3, h: 2 },
+  { key: '6', name: '6시', x: 4, y: 6, w: 3, h: 2 },
+  { key: '5', name: '5시', x: 8, y: 6, w: 3, h: 2 },
 ];
-export const PATH_DIRECTIONS = ['오른쪽', '위', '왼쪽', '아래', '왼쪽', '위'];
+// 땅 사이의 길: 가로 둘(y), 세로 둘(x)
+export const ROADS = { rows: [2, 5], cols: [3, 7] };
+// 적이 지나는 길의 꺾이는 점. 9시와 7시 사이로 들어와 가운데 땅의 아래, 오른쪽, 위를 돌고
+// 11시와 12시 사이로 나간다. 오른쪽 → 위 → 왼쪽 → 위 순서로 꺾인다.
+export const PATH_POINTS = [
+  [-2.5, 5],
+  [7, 5],
+  [7, 2],
+  [3, 2],
+  [3, -1],
+];
+export const PATH_DIRECTIONS = ['오른쪽', '위', '왼쪽', '위'];

@@ -1,8 +1,8 @@
 // 사용자가 정한 규칙이 계산 코드에서 지켜지는지 Node 에서 확인한다.
 // 사용: node tools/rules.mjs
-import { LIVES, ENEMIES_PER_ROUND, FIRST_DRAWS, MERGE_COUNT, TOTAL_ROUNDS, PATH_DIRECTIONS, DRAWS_PER_ROUND } from '../src/config.js';
+import { LIVES, ENEMIES_PER_ROUND, FIRST_DRAWS, MERGE_COUNT, TOTAL_ROUNDS, PATH_DIRECTIONS, DRAWS_PER_ROUND, LANDS, ROADS } from '../src/config.js';
 import { UNIT_LIST, GRADES, FAMILIES } from '../src/units.js';
-import { SEGMENTS, PATH_CELLS, SLOTS } from '../src/path.js';
+import { SEGMENTS, PATH_LENGTH, pathAt, SLOTS, slotX, slotY, slotLand, neighbors } from '../src/path.js';
 import { roundSetup, ENEMIES } from '../src/rounds.js';
 import * as core from '../src/core.js';
 
@@ -12,10 +12,34 @@ function check(name, ok, note = '') {
   console.log(`${ok ? '정상' : '확인'}  ${name}${note ? `  (${note})` : ''}`);
 }
 
-// 길: 오른쪽, 위, 왼쪽, 아래, 왼쪽, 위. 화면에서는 y 가 아래로 커진다.
+// 땅: 3 × 3 으로 아홉 곳. 바깥 여덟 곳은 6자리, 가운데는 4자리.
+const landBox = (l) => [l.x - 0.5, l.y - 0.5, l.x + l.w - 0.5, l.y + l.h - 0.5];
+const names = LANDS.map((l) => l.name).join();
+check('땅이 아홉 곳이고 3 × 3 으로 놓인다', LANDS.length === 9 && names === '11시,12시,1시,9시,가운데,3시,7시,6시,5시'
+  && [0, 3, 6].every((i) => LANDS[i].y === LANDS[i + 1].y && LANDS[i].y === LANDS[i + 2].y && landBox(LANDS[i])[2] < landBox(LANDS[i + 1])[0] && landBox(LANDS[i + 1])[2] < landBox(LANDS[i + 2])[0])
+  && [0, 1, 2].every((i) => landBox(LANDS[i])[3] < landBox(LANDS[i + 3])[1] && landBox(LANDS[i + 3])[3] < landBox(LANDS[i + 6])[1]));
+const sizes = LANDS.map((l, i) => SLOTS.filter((s) => slotLand(s) === l).length);
+check('바깥 여덟 땅은 6자리, 가운데 땅은 4자리다', sizes.join() === '6,6,6,6,4,6,6,6,6' && SLOTS.length === 52, `자리 ${SLOTS.length}곳`);
+check('자리는 모두 제 땅 안에 있고 서로 겹치지 않는다', SLOTS.every((s) => {
+  const [x0, y0, x1, y1] = landBox(slotLand(s));
+  return slotX(s) > x0 && slotX(s) < x1 && slotY(s) > y0 && slotY(s) < y1;
+}) && new Set(SLOTS.map((s) => `${slotX(s)},${slotY(s)}`)).size === SLOTS.length);
+
+// 길: 땅 사이로만 지난다. 화면에서는 y 가 아래로 커진다.
 const dirName = (s) => (s.dx > 0 ? '오른쪽' : s.dx < 0 ? '왼쪽' : s.dy < 0 ? '위' : '아래');
 const dirs = SEGMENTS.map(dirName);
-check('길이 오른쪽, 위, 왼쪽, 아래, 왼쪽, 위 순서로 꺾인다', dirs.join() === ['오른쪽', '위', '왼쪽', '아래', '왼쪽', '위'].join() && dirs.join() === PATH_DIRECTIONS.join(), dirs.join(' → '));
+check('길이 오른쪽, 위, 왼쪽, 위 순서로 꺾인다', dirs.join() === ['오른쪽', '위', '왼쪽', '위'].join() && dirs.join() === PATH_DIRECTIONS.join(), dirs.join(' → '));
+let between = true;
+for (let d = 0; d <= PATH_LENGTH; d += 0.25) {
+  const p = pathAt(d);
+  // 길의 가운데 선은 어느 땅에서도 반 칸 넘게 떨어져 있다(길의 너비가 한 칸이다).
+  for (const l of LANDS) {
+    const [x0, y0, x1, y1] = landBox(l);
+    const gap = Math.hypot(Math.max(x0 - p.x, 0, p.x - x1), Math.max(y0 - p.y, 0, p.y - y1));
+    if (gap < 0.5 - 1e-9) between = false;
+  }
+}
+check('길은 땅과 땅 사이로만 지난다', between && SEGMENTS.every((s) => (s.dy === 0 ? ROADS.rows.includes(s.y0) : ROADS.cols.includes(s.x0))));
 
 // 구간끼리 겹치거나 가로지르지 않는다: 이웃한 구간은 꺾이는 점 하나만, 나머지는 한 점도 함께 쓰지 않는다.
 const points = (s) => {
@@ -31,8 +55,18 @@ for (let i = 0; i < SEGMENTS.length; i += 1) {
     if (shared !== (j === i + 1 ? 1 : 0)) clean = false;
   }
 }
-check('여섯 구간이 서로 겹치거나 가로지르지 않는다', clean, `구간 길이 ${SEGMENTS.map((s) => s.len).join(', ')}칸`);
-check('길이 아닌 칸은 모두 유닛 자리다', SLOTS.length + PATH_CELLS.size === 12 * 7, `자리 ${SLOTS.length}곳`);
+check('길의 구간이 서로 겹치거나 가로지르지 않는다', clean, `구간 길이 ${SEGMENTS.map((s) => s.len).join(', ')}칸`);
+
+// 박자: 같은 땅의 유닛만 빨라진다
+{
+  const g = core.createGame(3);
+  const put = (id, slot) => g.units.push({ uid: g.units.length + 1, id, slot, cd: 0, haste: 0 });
+  put('tempo-1', 24); // 가운데 땅
+  put('claw-1', 27); // 가운데 땅
+  put('claw-1', 9); // 12시 땅
+  core.refreshAura(g);
+  check('박자 유닛은 같은 땅에 선 유닛만 빠르게 한다', g.units[1].haste > 0 && g.units[2].haste === 0 && g.units[0].haste === 0 && neighbors(24).length === 3 && neighbors(0).length === 5);
+}
 
 // 유닛
 check('등급이 일반, 레어, 에픽, 유니크, 레전드 다섯 단계다', GRADES.map((g) => g.name).join() === '일반,레어,에픽,유니크,레전드');

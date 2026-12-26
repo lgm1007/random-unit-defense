@@ -444,6 +444,13 @@ try {
       click('#btn-start');
       api.hold(true);
       check('시작하면 1라운드 준비, 뽑기 5번, 목숨 5', api.state === 'prep' && api.round === 1 && api.draws === 5 && api.lives === 5);
+      {
+        const box = document.querySelector('#field').getBoundingClientRect();
+        const cells = [...document.querySelectorAll('.cell')].map((el) => el.getBoundingClientRect());
+        const inside = cells.every((r) => r.width > 4 && r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5);
+        const apart = cells.every((a, i) => cells.every((b, j) => i === j || a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5));
+        check('자리 단추 52개가 전장 안에 겹치지 않게 놓인다', cells.length === 52 && inside && apart);
+      }
       click('#btn-wave');
       check('유닛 없이는 라운드를 시작하지 않는다', api.state === 'prep');
       for (let i = 0; i < 5; i += 1) click('#btn-draw');
@@ -452,7 +459,9 @@ try {
       click('#btn-wave');
       check('라운드 시작을 누르면 전투', api.state === 'wave');
       api.advance(3);
-      check('적이 한 줄로 길 위에 있다', api.enemies.length > 2 && api.enemies.every((e) => e.x >= -1 && e.x <= 10.001 && e.y >= -1 && e.y <= 5.001));
+      // 길은 땅 사이의 가로 길(y = 5, 2)과 세로 길(x = 7, 3)이다
+      const near = (a, b) => Math.abs(a - b) < 1e-6;
+      check('적이 한 줄로 땅 사이 길 위에 있다', api.enemies.length > 2 && api.enemies.every((e) => e.x >= -2.5 && e.x <= 7.001 && e.y >= -1 && e.y <= 5.001 && (near(e.y, 5) || near(e.x, 7) || near(e.y, 2) || near(e.x, 3))));
       api.finishRound();
       check('라운드가 끝나면 2라운드 준비, 뽑기 +6, 골드 20', api.state === 'prep' && api.round === 2 && api.draws === 6 && api.gold === 20);
       key('a');
