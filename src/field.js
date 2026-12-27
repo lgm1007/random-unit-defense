@@ -16,9 +16,9 @@ const SHOTS = {
   claw: { color: '#ffffff', glow: '#ffb09a', dur: 0.22, slash: true },
   venom: { color: '#b4ef5a', glow: '#5fae2a', width: 0.08, dur: 0.26, splat: true },
   horn: { color: '#fff0d0', glow: '#d8a45a', dur: 0.24, bump: true },
-  cannon: { color: '#fff8dc', glow: '#ffb52e', width: 0.13, dur: 0.26, burst: true },
-  rapid: { color: '#ffe86a', glow: '#ff9a2e', width: 0.045, dur: 0.11 },
-  tempo: { color: '#ffe08a', glow: '#d39a22', width: 0.05, dur: 0.22 },
+  thorn: { color: '#eaf7c8', glow: '#6fae3a', width: 0.1, dur: 0.26, burst: true },
+  seed: { color: '#f4e7a0', glow: '#9a7a2e', width: 0.045, dur: 0.11 },
+  bloom: { color: '#ffd9ea', glow: '#e77fb0', width: 0.05, dur: 0.22 },
 };
 
 // 0~1 사이의 고정된 난수. 바닥 무늬가 매번 같게 나온다.
@@ -317,8 +317,9 @@ export function createField(canvas) {
         ctx.stroke();
       }
       if (picked) {
+        // 가리킨 유닛(새 유닛이 설 자리)은 진하게, 함께 재료가 될 둘은 옅게
         foot(u.slot, 1.16);
-        ctx.fillStyle = 'rgba(255,214,90,0.4)';
+        ctx.fillStyle = picks[0] === u.uid ? 'rgba(255,214,90,0.6)' : 'rgba(255,214,90,0.25)';
         ctx.fill();
         ctx.strokeStyle = '#ffd45a';
         ctx.lineWidth = Math.max(2, c * 0.05);
@@ -348,7 +349,7 @@ export function createField(canvas) {
       ctx.drawImage(img, x + dx - size / 2, fy + dy - size * 0.84, size, size);
       ctx.globalAlpha = 1;
       if (u.haste > 0 && !dim) {
-        // 박자의 도움을 받는 유닛에 작은 표시
+        // 향기의 도움을 받는 유닛에 작은 표시
         const bx = x + c * 0.33;
         const by = fy - c * 0.02;
         ctx.fillStyle = '#1b1f2b';
@@ -386,23 +387,6 @@ export function createField(canvas) {
         ctx.textBaseline = 'middle';
         ctx.fillText(String(same), bx, by + c * 0.01);
       }
-      if (picked) {
-        const n = picks.indexOf(u.uid) + 1;
-        const bx = x - c * 0.34;
-        const by = fy - c * 0.02;
-        ctx.fillStyle = '#ffd45a';
-        ctx.beginPath();
-        ctx.arc(bx, by, c * 0.13, 0, TAU);
-        ctx.fill();
-        ctx.strokeStyle = '#1b1f2b';
-        ctx.lineWidth = Math.max(1, c * 0.025);
-        ctx.stroke();
-        ctx.fillStyle = '#1b1f2b';
-        ctx.font = `800 ${c * 0.19}px system-ui, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(String(n), bx, by + c * 0.01);
-      }
     }
   }
 
@@ -418,7 +402,7 @@ export function createField(canvas) {
     ctx.fill();
     ring(x, y, def.range * cell, 'rgba(255,255,255,0.6)', Math.max(1, cell * 0.025), [cell * 0.12, cell * 0.1]);
     if (def.trait.kind === 'aura') {
-      // 박자가 닿는 땅
+      // 향기가 닿는 땅
       const [lx, ly, lw, lh] = landRect(slotLand(u.slot));
       ctx.beginPath();
       ctx.roundRect(lx, ly, lw, lh, cell * 0.16);
@@ -434,7 +418,7 @@ export function createField(canvas) {
     const list = [...game.enemies].sort((a, b) => a.y - b.y || a.dist - b.dist);
     for (const e of list) {
       if (e.dist < 0.15) continue;
-      const size = c * 0.7;
+      const size = c * (e.boss ? 1.2 : 0.7);
       const bob = reduced || e.stunT > 0 ? 0 : Math.abs(Math.sin(clock * 7 + e.eid * 1.7)) * c * 0.035;
       const x = px(e.x);
       const y = px(e.y) - bob;
@@ -468,7 +452,7 @@ export function createField(canvas) {
       }
       // 체력 막대
       const bw = size * 0.8;
-      const bh = Math.max(2, c * 0.065);
+      const bh = Math.max(2, c * (e.boss ? 0.1 : 0.065));
       const by = y - size * 0.64;
       ctx.fillStyle = 'rgba(15,18,26,0.78)';
       ctx.fillRect(x - bw / 2 - 1, by - 1, bw + 2, bh + 2);

@@ -1,6 +1,7 @@
 // 화면 흐름, 입력, 저장, 바깥 창에 보내는 메시지, 확인용 API.
 import {
   CHANNEL, LIVES, TOTAL_ROUNDS, MERGE_COUNT, UPGRADE_STEP, UPGRADE_MAX, DRAWS_PER_ROUND, FIRST_DRAWS, ENEMIES_PER_ROUND, TICK,
+  BOSS_EVERY, BOSS_LIVES, EPIC_DRAW_COST,
 } from './config.js';
 import { UNITS, UNIT_LIST, GRADES, FAMILIES, TRAIT_NAMES, fmt, familyOf } from './units.js';
 import { roundSetup } from './rounds.js';
@@ -43,7 +44,7 @@ const urlRound = params.has('round') ? clamp(Number(params.get('round')) | 0, 1,
 const testMode = urlSeed !== null || urlRound !== null; // 이 옵션으로 열면 저장을 읽지도 쓰지도 않는다
 
 // ───── 저장
-const SAVE_KEY = `${CHANNEL}:save:v2`; // v1 은 자리 번호가 다른 예전 전장의 진행이다
+const SAVE_KEY = `${CHANNEL}:save:v3`; // 앞 판의 진행은 전장과 유닛이 달라 읽지 않는다
 const BEST_KEY = `${CHANNEL}:best:v1`;
 function readStore(key) {
   try {
@@ -68,7 +69,7 @@ const S = {
   ended: null, // null | 'over' | 'clear'
   selected: null, // 고른 유닛의 uid
   moving: false, // 옮길 자리를 고르는 중
-  merge: null, // 조합 중이면 { picks: [uid] }
+  merge: null, // 조합 중이면 { hover: 가리킨 유닛의 uid, fresh: 방금 얻은 유닛의 uid }
   lastMerged: null, // 방금 조합으로 얻은 유닛의 id
   speed: 1,
   paused: false,
@@ -174,20 +175,20 @@ function layout() {
 // ───── 대기 화면의 배경: 전장의 한 장면을 틀에 꽉 차게 그린다
 // [유닛, 자리 번호]. 자리 번호는 땅마다 6개씩(가운데는 4개) 이어진다.
 const TITLE_UNITS = [
-  ['storm-5', 24], ['flame-3', 25], ['claw-4', 26], ['rapid-3', 27],
-  ['cannon-1', 7], ['frost-2', 9], ['tempo-2', 10], ['venom-2', 11],
+  ['storm-5', 24], ['flame-3', 25], ['claw-4', 26], ['seed-3', 27],
+  ['thorn-1', 7], ['frost-2', 9], ['bloom-2', 10], ['venom-2', 11],
   ['frost-4', 20], ['horn-1', 21], ['flame-1', 22], ['claw-1', 23],
-  ['venom-3', 28], ['storm-1', 29], ['rapid-1', 31],
-  ['horn-2', 40], ['cannon-3', 41], ['tempo-1', 42], ['frost-1', 44],
+  ['venom-3', 28], ['storm-1', 29], ['seed-1', 31],
+  ['horn-2', 40], ['thorn-3', 41], ['bloom-1', 42], ['frost-1', 44],
   ['claw-2', 34], ['storm-2', 35], ['flame-2', 36],
-  ['horn-3', 5], ['rapid-2', 2], ['venom-1', 46], ['cannon-2', 15],
+  ['horn-3', 5], ['seed-2', 2], ['venom-1', 46], ['thorn-2', 15],
 ];
 
 function titleScene() {
   const units = TITLE_UNITS.map(([id, slot], i) => ({ uid: i + 1, id, slot, cd: 0, haste: 0 }));
   const enemies = [];
   for (let i = 0; i < 12; i += 1) {
-    const e = { eid: i + 1, look: 11, hp: 100 - ((i * 37) % 60), maxHp: 100, dist: 2.4 + i * 1.4, slowT: 0, poisonT: 0, stunT: 0 };
+    const e = { eid: i + 1, look: 9, hp: 100 - ((i * 37) % 60), maxHp: 100, dist: 2.4 + i * 1.4, slowT: 0, poisonT: 0, stunT: 0 };
     pathAt(e.dist, e);
     enemies.push(e);
   }
@@ -217,11 +218,18 @@ const scene = () => ({
   counts: countKinds(),
   ready: readyKinds(),
   moving: S.moving,
-  merge: S.merge ? { picks: S.merge.picks, candidates: new Set(core.mergeGroups(S.game).flatMap((g) => g.uids)), fresh: S.merge.fresh } : null,
+  merge: S.merge ? { picks: mergePreview(), candidates: new Set(core.mergeGroups(S.game).flatMap((g) => g.uids)), fresh: S.merge.fresh } : null,
   effects: S.effects,
   fx: S.fx,
   reduced: motion.matches,
 });
+
+// 조합 중에 가리킨 유닛과, 함께 재료가 될 두 마리. 첫째가 새 유닛이 설 자리다.
+function mergePreview() {
+  const uid = S.merge?.hover;
+  const mates = uid != null ? core.mergeMates(S.game, uid) : null;
+  return mates ? [uid, ...mates] : [];
+}
 
 function drawField() {
   if (S.screen !== 'play' || !S.game) return;
@@ -238,7 +246,8 @@ function renderTop() {
   [...lives.children].forEach((el, i) => el.classList.toggle('heart--lost', i >= g.lives));
   lives.setAttribute('aria-label', `목숨 ${g.lives}`);
   $('#top-gold').textContent = String(g.gold);
-  $('#top-enemies').textContent = g.phase === 'wave' ? `남은 적 ${g.wave.toSpawn + g.enemies.length}` : g.phase === 'prep' ? '준비 중' : '';
+  $('#top-ruby').textContent = String(g.rubies);
+  $('#top-enemies').textContent = g.phase === 'wave' ? `남은 적 ${g.wave.toSpawn + g.wave.bossLeft + g.enemies.length}` : g.phase === 'prep' ? '준비 중' : '';
   $('#btn-speed-1').setAttribute('aria-pressed', String(S.speed === 1));
   $('#btn-speed-2').setAttribute('aria-pressed', String(S.speed === 2));
   const pause = $('#btn-pause');
@@ -250,12 +259,12 @@ function renderTop() {
 function hintText() {
   const g = S.game;
   if (warnText) return warnText;
-  if (S.merge) return `${mergeRuleText()}를 고르세요.`;
+  if (S.merge) return '조합할 유닛을 누르세요. 누른 자리에 다음 등급 유닛이 나옵니다.';
   if (S.moving) return '옮길 자리를 누르세요. 유닛이 있으면 서로 바뀝니다.';
   const full = g.units.length >= SLOTS.length;
   if (g.draws > 0 && full) return '자리가 없습니다. 조합해서 자리를 만드세요.';
   if (g.phase === 'wave') return '전투 중에도 뽑기, 조합, 강화를 할 수 있습니다.';
-  if (g.draws > 0 && !g.units.length) return `뽑기를 눌러 일반 유닛 ${g.draws}마리를 뽑으세요.`;
+  if (g.draws > 0 && !g.units.length) return `뽑기를 눌러 유닛 ${g.draws}마리를 뽑으세요.`;
   if (g.draws > 0) return `뽑기가 ${g.draws}번 남았습니다.`;
   if (core.mergeGroups(g).length) return '조합할 수 있는 묶음이 있습니다.';
   return '준비가 끝났으면 라운드를 시작하세요.';
@@ -267,6 +276,9 @@ function renderActions() {
   $('#draw-count').textContent = String(g.draws);
   $('#btn-draw').disabled = !canDraw;
   $('#btn-draw-all').disabled = !canDraw || g.draws < 2;
+  const epic = $('#btn-epic');
+  epic.disabled = !core.canDrawEpic(g);
+  epic.setAttribute('aria-label', `에픽 유닛 뽑기. 루비 ${EPIC_DRAW_COST}개가 든다. 가진 루비 ${g.rubies}개`);
   const groups = core.mergeGroups(g).length;
   const merge = $('#btn-merge');
   merge.disabled = !groups && !S.merge;
@@ -284,12 +296,20 @@ function renderActions() {
 function renderEnemy() {
   const g = S.game;
   const setup = roundSetup(g.round);
-  put($('#enemy-card'),
+  const boss = setup.boss;
+  const card = $('#enemy-card');
+  card.toggleAttribute('data-boss', !!boss);
+  put(card,
     enemyCanvas(setup.look, 64),
     h('div', {},
       h('p', { class: 'enemy__name', text: `${g.round}라운드 · ${setup.name}` }),
       h('p', { class: 'enemy__stat', text: `${ENEMIES_PER_ROUND}마리 · 체력 ${setup.hp}` }),
     ),
+    boss ? enemyCanvas(boss.look, 64) : null,
+    boss ? h('div', {},
+      h('p', { class: 'enemy__name', text: `보스 · ${boss.name}` }),
+      h('p', { class: 'enemy__stat', text: `체력 ${boss.hp}` }),
+    ) : null,
   );
 }
 
@@ -311,7 +331,7 @@ function unitBlock(def, size) {
 function unitStats(def, boost = 1, haste = 0) {
   return h('dl', { class: 'stats' },
     h('div', { class: 'stat' }, h('dt', { text: '공격력' }), h('dd', {}, fmt(def.atk * boost), boost > 1 ? h('small', { text: `+${Math.round((boost - 1) * 100)}%` }) : null)),
-    h('div', { class: 'stat' }, h('dt', { text: '공격 간격' }), h('dd', {}, `${Math.round((def.interval / (1 + haste)) * 100) / 100}초`, haste > 0 ? h('small', { text: '박자' }) : null)),
+    h('div', { class: 'stat' }, h('dt', { text: '공격 간격' }), h('dd', {}, `${Math.round((def.interval / (1 + haste)) * 100) / 100}초`, haste > 0 ? h('small', { text: '향기' }) : null)),
     h('div', { class: 'stat' }, h('dt', { text: '사거리' }), h('dd', { text: `${def.range}칸` })),
   );
 }
@@ -323,27 +343,18 @@ function renderDetail() {
   const card = $('#detail-card');
   if (S.merge) {
     const groups = core.mergeGroups(g);
-    const picks = S.merge.picks.map((uid) => core.unitById(g, uid)).filter(Boolean);
-    const pickedKey = picks.length ? groups.find((gr) => gr.uids.includes(picks[0].uid))?.key : null;
-    const grade = picks.length ? core.defOf(picks[0]).grade : null;
-    const slots = Array.from({ length: MERGE_COUNT }, (_, i) => (picks[i] ? unitCanvas(picks[i].id, 44) : h('span', { class: 'picks__empty' })));
-    put(card, 
+    put(card,
       h('p', { class: 'card__title', text: `조합 · ${mergeRuleText()}` }),
-      h('div', { class: 'groups', role: 'group', 'aria-label': '조합할 수 있는 묶음' },
-        groups.map((gr) => h('button', {
-          type: 'button', class: 'group', 'aria-pressed': String(gr.key === pickedKey), dataset: { key: `group:${gr.key}` },
-          onclick: () => pickGroup(gr.key),
-        },
-        h('i', { class: 'group__dot', style: { background: GRADES[gr.grade].color } }),
-        groupLabel(gr),
-        h('span', { class: 'group__count', text: `${gr.uids.length}마리` }))),
-        groups.length ? null : h('p', { class: 'note', text: '조합할 수 있는 묶음이 없습니다.' }),
+      h('p', { class: 'note', text: '전장에서 조합할 유닛을 누르세요. 누른 유닛의 자리에 다음 등급 유닛 1마리가 무작위로 나옵니다.' }),
+      h('ul', { class: 'groups', 'aria-label': '조합할 수 있는 유닛' },
+        groups.map((gr) => h('li', { class: 'group' },
+          h('i', { class: 'group__dot', style: { background: GRADES[gr.grade].color } }),
+          groupLabel(gr),
+          h('span', { class: 'group__count' }, `${gr.uids.length}마리 → `, h('b', { style: { color: GRADES[gr.grade + 1].color }, text: gradeName(gr.grade + 1) })))),
+        groups.length ? null : h('li', { class: 'note', text: '조합할 수 있는 유닛이 없습니다.' }),
       ),
-      h('div', { class: 'picks' }, slots, h('span', { class: 'picks__arrow', text: '→' }),
-        h('p', { class: 'picks__next' }, grade === null ? '다음 등급' : h('span', { style: { color: GRADES[grade + 1].color }, text: gradeName(grade + 1) }), h('br'), '무작위 1마리')),
       S.lastMerged ? h('p', { class: 'note', text: `방금 얻은 유닛: ${unitLabel(UNITS[S.lastMerged])}` }) : null,
       h('div', { class: 'detail__buttons' },
-        h('button', { type: 'button', class: 'btn btn--primary', dataset: { key: 'merge-go' }, disabled: picks.length !== MERGE_COUNT, onclick: () => confirmMerge() }, '조합하기'),
         h('button', { type: 'button', class: 'btn', dataset: { key: 'merge-close' }, onclick: () => setMerge(false) }, '닫기'),
       ),
     );
@@ -369,7 +380,7 @@ function renderDetail() {
     h('ul', { class: 'guide' },
       h('li', { text: `${mergeRuleText()}를 조합하면 다음 등급 1마리가 무작위로 나온다.` }),
       h('li', { text: '적을 처치해 얻은 골드로 계열을 강화한다.' }),
-      h('li', { text: `적 ${LIVES}마리가 길 끝을 통과하면 게임 오버.` }),
+      h('li', { text: `${BOSS_EVERY}라운드마다 보스가 온다. 처치하면 루비 1개, 놓치면 목숨 −${BOSS_LIVES}.` }),
       h('li', { text: '유닛을 누르면 능력과 사거리가 보인다.' }),
     ),
   );
@@ -405,26 +416,23 @@ function renderRoster() {
       }, figureCanvas(u.id, 26), h('b', { text: String(n) })));
     }
   }
+  stage.dataset.rows = String(grades.length); // 표가 길어지면 칸을 낮춰 유닛 정보의 자리를 남긴다
   put($('#roster-card'),
     h('p', { class: 'card__title' }, '가진 유닛', h('span', { text: `${g.units.length}마리 · 자리 ${SLOTS.length}곳` })),
     h('div', { class: 'roster__grid', role: 'group', 'aria-label': '가진 유닛. 세로는 등급, 가로는 갈래' }, cells),
   );
 }
 
-// 표에서 유닛 종류를 누르면: 조합할 수 있으면 조합 화면에 그 묶음을 올리고, 아니면 그 유닛을 고른다.
+// 표에서 유닛 종류를 누르면: 조합할 수 있으면 조합을 열고, 아니면 그 유닛을 고른다.
 function pickKind(id) {
   if (!active()) return;
   const units = S.game.units.filter((u) => u.id === id);
   if (!units.length) return;
-  const group = core.mergeGroups(S.game).find((gr) => gr.uids.includes(units[0].uid));
-  if (group && S.game.mergeRule !== 'family') {
-    S.merge = { picks: group.uids.slice(0, MERGE_COUNT) };
-    S.moving = false;
-    renderAll();
-    say(`조합. ${groupLabel(group)} ${MERGE_COUNT}마리를 골랐습니다.`);
+  if (S.merge) return;
+  if (core.mergeGroups(S.game).some((gr) => gr.uids.includes(units[0].uid))) {
+    setMerge(true);
     return;
   }
-  if (S.merge) return;
   // 같은 종류가 여럿이면 누를 때마다 다음 유닛으로 넘어간다.
   const at = units.findIndex((u) => u.uid === S.selected);
   S.selected = units[(at + 1) % units.length].uid;
@@ -461,7 +469,16 @@ function renderUpgrades() {
 // ───── 전장의 칸(단추)
 function buildCells() {
   const order = [...SLOTS].sort(bySlotOrder);
-  $('#cells').replaceChildren(...order.map((i) => h('button', { type: 'button', class: 'cell', tabindex: '-1', dataset: { slot: String(i), key: `cell:${i}` }, onclick: () => onCell(i), onfocus: () => { S.focusSlot = i; } })));
+  $('#cells').replaceChildren(...order.map((i) => h('button', { type: 'button', class: 'cell', tabindex: '-1', dataset: { slot: String(i), key: `cell:${i}` }, onclick: () => onCell(i), onfocus: () => { S.focusSlot = i; pointAt(i); }, onpointerenter: () => pointAt(i), onpointerleave: () => pointAt(null) })));
+}
+
+// 조합 중에 가리킨 자리. 그 유닛과 함께 재료가 될 유닛을 전장에 표시한다.
+function pointAt(slot) {
+  if (!S.merge || !S.game) return;
+  const uid = slot == null ? null : core.unitAt(S.game, slot)?.uid ?? null;
+  if (S.merge.hover === uid) return;
+  S.merge.hover = uid;
+  drawField();
 }
 
 // 단추를 캔버스에 그린 자리 위에 놓는다.
@@ -489,7 +506,7 @@ function renderCells() {
       const def = core.defOf(unit);
       label = `${where}, ${unitLabel(def)}`;
       if (S.selected === unit.uid) label += ', 고름';
-      if (S.merge?.picks.includes(unit.uid)) label += ', 조합 재료로 고름';
+      if (S.merge && core.mergeMates(g, unit.uid)) label += ', 누르면 이 자리에서 조합';
     }
     el.setAttribute('aria-label', label);
     el.tabIndex = slot === S.focusSlot ? 0 : -1;
@@ -545,6 +562,7 @@ function bornFx(unit) {
 function handle(events) {
   let hud = false;
   let turn = null;
+  let roundRuby = false;
   const reduced = motion.matches;
   for (const ev of events) {
     if (ev.type === 'shot') {
@@ -556,27 +574,46 @@ function handle(events) {
       if (ev.stun && !reduced) addEffect({ type: 'text', x: ev.x1, y: ev.y1, text: '멈춤', color: '#fff0d0', size: 0.24, dur: 0.6 });
     } else if (ev.type === 'kill') {
       hud = true;
-      if (!reduced) addEffect({ type: 'puff', x: ev.x, y: ev.y, color: roundSetup(S.game.round).color, size: 1, dur: 0.35 });
+      const setup = roundSetup(ev.round); // 처리할 때는 이미 다음 라운드일 수 있다
+      if (!reduced) addEffect({ type: 'puff', x: ev.x, y: ev.y, color: ev.boss ? setup.boss.color : setup.color, size: ev.boss ? 1.8 : 1, dur: ev.boss ? 0.5 : 0.35 });
+    } else if (ev.type === 'ruby') {
+      hud = true;
+      if (ev.from === 'boss') {
+        toast('보스를 처치했습니다 · 루비 +1');
+        say(`보스를 처치했습니다. 루비 ${ev.rubies}개.`);
+      } else roundRuby = true;
     } else if (ev.type === 'leak') {
       hud = true;
       addEffect({ type: 'leak', dur: 0.6 });
-      say(`적이 길 끝을 통과했습니다. 남은 목숨 ${ev.lives}`);
-    } else if (ev.type === 'spawn') hud = true;
+      if (ev.boss) toast(`보스를 놓쳤습니다 · 목숨 −${ev.cost}`);
+      say(`${ev.boss ? '보스가' : '적이'} 길 끝을 통과했습니다. 남은 목숨 ${ev.lives}`);
+    } else if (ev.type === 'spawn') {
+      hud = true;
+      if (ev.boss) {
+        const boss = roundSetup(ev.round).boss;
+        toast(`보스 · ${boss.name}`);
+        say(`보스 ${boss.name}이(가) 나타났습니다. 체력 ${boss.hp}.`);
+      }
+    }
     else if (ev.type === 'round' || ev.type === 'over' || ev.type === 'clear') turn = ev;
   }
-  if (turn) onTurn(turn);
+  if (turn) onTurn(turn, roundRuby);
   else if (hud) {
     renderTop();
-    keepFocus(renderUpgrades);
+    keepFocus(() => {
+      renderActions();
+      renderUpgrades();
+    });
   }
 }
 
-function onTurn(ev) {
+function onTurn(ev, roundRuby = false) {
   const g = S.game;
   S.paused = false;
   if (ev.type === 'round') {
     const last = g.last;
-    const text = last.leaked ? `${last.round}라운드에서 ${last.leaked}마리를 놓쳤습니다 · 뽑기 +${DRAWS_PER_ROUND}` : `${last.round}라운드를 막았습니다 · 뽑기 +${DRAWS_PER_ROUND}`;
+    const gain = `뽑기 +${DRAWS_PER_ROUND}${roundRuby ? ' · 루비 +1' : ''}`;
+    const text = last.leaked ? `${last.round}라운드에서 ${last.leaked}마리를 놓쳤습니다 · ${gain}` : `${last.round}라운드를 막았습니다 · ${gain}`;
     toast(text);
     say(`${text}. ${g.round}라운드 준비.`);
     post('change', g.round);
@@ -606,7 +643,7 @@ function showEnd() {
     $('#over-text').textContent = `${TOTAL_ROUNDS}라운드를 남은 목숨 ${g.lives}개로 끝냈습니다.`;
   } else {
     $('#over-title').textContent = '게임 오버';
-    $('#over-text').textContent = `${g.round}라운드에서 적 ${LIVES}마리가 길 끝을 통과했습니다.`;
+    $('#over-text').textContent = `${g.round}라운드에서 목숨 ${LIVES}개를 모두 잃었습니다.`;
   }
   $('#over-best').textContent = S.best ? `최고 기록 ${S.best}라운드 · 조합 ${g.totals.merges}번 · 처치 ${g.totals.kills}마리` : `조합 ${g.totals.merges}번 · 처치 ${g.totals.kills}마리`;
   el.hidden = false;
@@ -751,56 +788,56 @@ function drawAll() {
   return n;
 }
 
+// 루비 1개로 에픽 유닛 하나를 무작위로 뽑는다.
+function drawEpic() {
+  if (!active()) return null;
+  if (!core.canDrawEpic(S.game)) {
+    warn(S.game.rubies < EPIC_DRAW_COST ? `루비가 없습니다. 에픽 뽑기는 루비 ${EPIC_DRAW_COST}개.` : '자리가 없습니다. 조합해서 자리를 만드세요.');
+    return null;
+  }
+  const unit = core.drawEpic(S.game);
+  bornFx(unit);
+  if (!S.merge) {
+    S.selected = null;
+    S.moving = false;
+  }
+  S.focusSlot = unit.slot;
+  save();
+  const def = core.defOf(unit);
+  toast(`${def.name} · ${gradeName(def.grade)} ${familyName(def.family)}`);
+  renderAll();
+  say(`루비로 뽑은 유닛: ${unitLabel(def)}. 남은 루비 ${S.game.rubies}개`);
+  return unit;
+}
+
 function setMerge(on) {
   if (!active()) return;
   if (on && !core.mergeGroups(S.game).length) {
     warn(`${mergeRuleText()}가 있어야 조합할 수 있습니다.`);
     return;
   }
-  S.merge = on ? { picks: [] } : null;
+  S.merge = on ? { hover: null, fresh: null } : null;
+  S.selected = null;
   S.moving = false;
   if (on) S.lastMerged = null;
   renderAll();
-  if (on) say(`조합. ${mergeRuleText()}를 고르세요.`);
+  if (on) say('조합. 전장에서 조합할 유닛을 누르세요. 누른 자리에 다음 등급 유닛이 나옵니다.');
 }
 
-const groupOf = (uid) => core.mergeGroups(S.game).find((g) => g.uids.includes(uid)) ?? null;
-
-function pickGroup(key) {
-  const group = core.mergeGroups(S.game).find((g) => g.key === key);
-  if (!group || !S.merge) return;
-  S.merge.picks = group.uids.slice(0, MERGE_COUNT);
-  renderAll();
-}
-
-function togglePick(unit) {
-  const group = groupOf(unit.uid);
-  if (!group) {
-    warn(`${mergeRuleText()}가 있어야 조합할 수 있습니다.`);
-    return;
-  }
-  const picks = S.merge.picks;
-  if (picks.includes(unit.uid)) S.merge.picks = picks.filter((uid) => uid !== unit.uid);
-  else if (picks.length && groupOf(picks[0])?.key !== group.key) S.merge.picks = [unit.uid];
-  else {
-    picks.push(unit.uid);
-    if (picks.length > MERGE_COUNT) picks.shift();
-  }
-  renderAll();
-}
-
-function confirmMerge(uids = S.merge?.picks) {
-  if (!active() || !core.canMerge(S.game, uids)) return null;
-  const unit = core.mergeUnits(S.game, [...uids]);
-  for (const uid of uids) S.fx.delete(uid);
+// uid 유닛의 자리에서 조합한다. uids 를 주면 그 셋을 재료로 쓰고, 주지 않으면 같은 유닛 가운데 둘을 알아서 고른다.
+function mergeHere(uid, uids) {
+  if (!active()) return null;
+  const unit = uids ? core.mergeUnits(S.game, [...uids], uid) : core.mergeAt(S.game, uid);
+  if (!unit) return null;
+  for (const id of S.fx.keys()) if (!core.unitById(S.game, id)) S.fx.delete(id);
   bornFx(unit);
   S.lastMerged = unit.id;
   S.selected = null;
   S.focusSlot = unit.slot;
   if (S.merge) {
-    S.merge.picks = [];
+    S.merge.hover = null;
     S.merge.fresh = unit.uid; // 방금 얻은 유닛은 흐리게 하지 않는다
-    if (!core.mergeGroups(S.game).length) S.merge = null; // 더 조합할 묶음이 없으면 닫는다
+    if (!core.mergeGroups(S.game).length) S.merge = null; // 더 조합할 유닛이 없으면 닫는다
   }
   save();
   const def = core.defOf(unit);
@@ -829,7 +866,8 @@ function onCell(slot) {
   const unit = core.unitAt(g, slot);
   S.focusSlot = slot;
   if (S.merge) {
-    if (unit) togglePick(unit);
+    if (!unit) return;
+    if (!mergeHere(unit.uid)) warn(`${mergeRuleText()}가 있어야 조합할 수 있습니다.`);
     return;
   }
   if (S.moving && S.selected != null) {
@@ -858,8 +896,8 @@ function startRound() {
   if (!core.startWave(S.game)) return false;
   S.paused = false;
   const setup = roundSetup(S.game.round);
-  toast(`${S.game.round}라운드 · ${setup.name}`);
-  say(`${S.game.round}라운드 시작. ${setup.name} ${ENEMIES_PER_ROUND}마리, 체력 ${setup.hp}.`);
+  toast(setup.boss ? `${S.game.round}라운드 · ${setup.name} · 보스 ${setup.boss.name}` : `${S.game.round}라운드 · ${setup.name}`);
+  say(`${S.game.round}라운드 시작. ${setup.name} ${ENEMIES_PER_ROUND}마리, 체력 ${setup.hp}.${setup.boss ? ` 보스 ${setup.boss.name}, 체력 ${setup.boss.hp}.` : ''}`);
   renderAll();
   return true;
 }
@@ -897,15 +935,15 @@ function closeModal() {
 function openHelp() {
   openModal('도움말', [
     h('ul', {},
-      h('li', { text: `라운드마다 적 ${ENEMIES_PER_ROUND}마리가 한 줄로 길을 따라옵니다. 적 ${LIVES}마리가 길 끝을 통과하면 게임 오버이고 1라운드부터 다시 합니다.` }),
+      h('li', { text: `라운드마다 적 ${ENEMIES_PER_ROUND}마리가 한 줄로 길을 따라옵니다. 적을 놓치면 목숨이 1 깎이고, 목숨 ${LIVES}개를 모두 잃으면 게임 오버입니다. 게임 오버가 되면 1라운드부터 다시 합니다.` }),
+      h('li', { text: `${BOSS_EVERY}라운드마다 그 라운드의 적 뒤에 보스가 1마리 옵니다. 보스를 처치하면 루비 1개를 얻고, 놓치면 목숨이 ${BOSS_LIVES} 깎입니다.` }),
       h('li', { text: '유닛은 네모난 땅 아홉 곳에 섭니다. 바깥 여덟 곳은 6마리, 가운데는 4마리가 설 수 있고 적은 땅 사이의 길로 지나갑니다.' }),
-      h('li', { text: `1라운드에는 일반 유닛을 ${FIRST_DRAWS}번, 그 뒤로는 라운드마다 ${DRAWS_PER_ROUND}번 뽑을 수 있습니다. 쓰지 않은 뽑기는 남습니다.` }),
-      h('li', { text: `${mergeRuleText()}를 조합하면 다음 등급 유닛 1마리가 무작위로 나옵니다. 등급은 일반, 레어, 에픽, 유니크, 레전드 순서입니다. 오른쪽 "가진 유닛" 표와 전장의 숫자로 같은 유닛이 몇 마리인지 볼 수 있습니다.` }),
-      h('li', { text: `적을 처치하면 골드를 얻고, 골드로 정령형, 짐승형, 기계형 가운데 한 계열의 공격력을 ${Math.round(UPGRADE_STEP * 100)}%씩 올립니다.` }),
+      h('li', { text: `처음에 일반 유닛을 ${FIRST_DRAWS}번 뽑고, 라운드가 끝날 때마다 뽑기를 ${DRAWS_PER_ROUND}번 받습니다. 라운드 뒤에 받은 뽑기에서는 레어나 에픽이 나오기도 합니다. 쓰지 않은 뽑기는 남습니다.` }),
+      h('li', { text: `루비 ${EPIC_DRAW_COST}개로 에픽 유닛 1마리를 무작위로 뽑을 수 있습니다. 루비는 보스를 처치하거나 25라운드, 45라운드를 막아 내면 1개씩 얻습니다.` }),
+      h('li', { text: `"조합"을 누른 뒤 ${mergeRuleText()} 가운데 하나를 누르면 그 자리에 다음 등급 유닛 1마리가 무작위로 나옵니다. 등급은 일반, 레어, 에픽, 유니크, 레전드 순서입니다.` }),
+      h('li', { text: `적을 처치하면 골드를 얻고, 골드로 정령형, 동물형, 식물형 가운데 한 계열의 공격력을 ${Math.round(UPGRADE_STEP * 100)}%씩 올립니다.` }),
       h('li', { text: '유닛은 뽑으면 알아서 자리를 잡습니다. 유닛을 누른 뒤 빈 자리를 누르면 옮기고, "자리 옮기기"를 누른 뒤 다른 유닛을 누르면 서로 바뀝니다.' }),
-      h('li', { text: '적은 라운드마다 생김새가 다르고 라운드가 오를수록 체력이 늘어납니다. 그 밖의 차이는 없습니다.' }),
-      h('li', { text: '뽑기, 조합, 강화, 자리 옮기기는 전투 중에도 할 수 있습니다.' }),
-      h('li', { text: '키보드: D 뽑기, A 모두 뽑기, C 조합, R 라운드 시작, 1·2·3 계열 강화, M 자리 옮기기, P 멈춤, Esc 닫기. 전장 안에서는 방향키로 자리를 옮깁니다.' }),
+      h('li', { text: '키보드: D 뽑기, A 모두 뽑기, E 에픽 뽑기, C 조합, R 라운드 시작, 1·2·3 계열 강화, M 자리 옮기기, P 멈춤, Esc 닫기. 전장 안에서는 방향키로 자리를 옮깁니다.' }),
       h('li', { text: testMode ? '지금은 진행이 저장되지 않습니다.' : '준비 단계의 진행은 이 브라우저에 저장됩니다.' }),
     ),
   ], [h('button', { type: 'button', class: 'btn btn--primary', onclick: closeModal }, '닫기')]);
@@ -947,6 +985,7 @@ $('#btn-start').addEventListener('click', start);
 $('#title-open').href = window.location.href;
 $('#btn-draw').addEventListener('click', drawOne);
 $('#btn-draw-all').addEventListener('click', drawAll);
+$('#btn-epic').addEventListener('click', drawEpic);
 $('#btn-merge').addEventListener('click', () => setMerge(!S.merge));
 $('#btn-wave').addEventListener('click', startRound);
 $('#btn-speed-1').addEventListener('click', () => setSpeed(1));
@@ -960,16 +999,29 @@ modal.addEventListener('click', (e) => {
   if (e.target === modal) closeModal();
 });
 
+// 유닛을 고른 채로 다른 단추를 누르면 선택이 풀린다. 전장의 자리, 유닛 정보, 가진 유닛 표의 단추는 빼고다.
+function dropSelection() {
+  if (S.selected == null || S.screen !== 'play') return;
+  S.selected = null;
+  S.moving = false;
+  renderAll();
+}
+stage.addEventListener('click', (e) => {
+  const button = e.target.closest?.('button');
+  if (button && !button.closest('#cells, #detail-card, #roster-card')) dropSelection();
+}, true);
+
 const SHORTCUTS = {
   d: drawOne,
   a: drawAll,
+  e: drawEpic,
   c: () => setMerge(!S.merge),
   r: startRound,
   m: toggleMoving,
   p: () => setPaused(!S.paused),
   1: () => doUpgrade('spirit'),
   2: () => doUpgrade('beast'),
-  3: () => doUpgrade('machine'),
+  3: () => doUpgrade('plant'),
 };
 
 // 초점이 게임 밖의 다른 요소에 있을 때는 건드리지 않는다.
@@ -1014,6 +1066,7 @@ document.addEventListener('keydown', (e) => {
   const run = SHORTCUTS[e.key.toLowerCase()];
   if (run) {
     e.preventDefault();
+    if (run !== toggleMoving) dropSelection();
     run();
   }
 });
@@ -1050,7 +1103,7 @@ if (urlRound !== null && urlRound > 1) {
   while (S.game.phase === 'prep' && S.game.round < urlRound) playRound(S.game, 'both');
   if (S.game.phase !== 'prep') S.ended = S.game.phase;
 }
-$('#title-row').replaceChildren(...['flame-1', 'claw-2', 'rapid-3', 'frost-4', 'storm-5'].map((id) => unitCanvas(id, 84)));
+$('#title-row').replaceChildren(...['flame-1', 'claw-2', 'seed-3', 'frost-4', 'storm-5'].map((id) => unitCanvas(id, 84)));
 layout();
 post('ready', S.game ? S.game.round : 1);
 
@@ -1061,6 +1114,9 @@ window.randomUnitDefense = {
   get seed() { return S.game ? S.game.seed : null; },
   get lives() { return S.game ? S.game.lives : LIVES; },
   get gold() { return S.game ? S.game.gold : 0; },
+  get rubies() { return S.game ? S.game.rubies : 0; },
+  get selected() { return S.selected; },
+  get merging() { return !!S.merge; },
   get draws() { return S.game ? S.game.draws : FIRST_DRAWS; },
   get upgrades() { return S.game ? { ...S.game.upgrades } : null; },
   get best() { return S.best; },
@@ -1070,8 +1126,9 @@ window.randomUnitDefense = {
       return { uid: u.uid, id: u.id, name: def.name, grade: gradeName(def.grade), family: def.family, slot: u.slot, x: slotX(u.slot), y: slotY(u.slot) };
     }) : [];
   },
-  get enemies() { return S.game ? S.game.enemies.map((e) => ({ hp: Math.round(e.hp * 10) / 10, dist: Math.round(e.dist * 100) / 100, x: e.x, y: e.y })) : []; },
-  get remaining() { return S.game?.wave ? S.game.wave.toSpawn + S.game.enemies.length : 0; },
+  get enemies() { return S.game ? S.game.enemies.map((e) => ({ hp: Math.round(e.hp * 10) / 10, dist: Math.round(e.dist * 100) / 100, x: e.x, y: e.y, boss: e.boss })) : []; },
+  get remaining() { return S.game?.wave ? S.game.wave.toSpawn + S.game.wave.bossLeft + S.game.enemies.length : 0; },
+  get boss() { const b = S.game ? roundSetup(S.game.round).boss : null; return b ? { name: b.name, hp: b.hp, lives: b.lives } : null; },
   get mergeGroups() { return S.game ? core.mergeGroups(S.game).map((g) => ({ key: g.key, label: groupLabel(g), uids: [...g.uids] })) : []; },
   get last() { return S.game?.last ? { ...S.game.last } : null; },
   get totals() { return S.game ? { ...S.game.totals } : null; },
@@ -1079,10 +1136,26 @@ window.randomUnitDefense = {
   start,
   draw: () => drawOne()?.id ?? null,
   drawAll,
-  // uid 세 개를 주면 그 셋을, 주지 않으면 첫 묶음의 앞 셋을 조합한다.
+  drawEpic: () => drawEpic()?.id ?? null,
+  // 확인할 때만 쓴다(주소에 seed 나 round 를 주고 열었을 때). 유닛 하나를 빈 자리에 세우거나 루비를 더한다.
+  give(id, rubies = 0) {
+    if (!testMode || !S.game || !active()) return null;
+    S.game.rubies += Math.max(0, rubies | 0);
+    const def = UNITS[id];
+    const slot = def ? core.bestSlot(S.game, def) : -1;
+    if (slot >= 0) {
+      S.game.units.push({ uid: S.game.nextUid, id, slot, cd: 0, haste: 0 });
+      S.game.nextUid += 1;
+      core.refreshAura(S.game);
+    }
+    renderAll();
+    return slot >= 0 ? id : null;
+  },
+  // uid 하나를 주면 그 유닛의 자리에서 조합한다(재료 둘은 알아서 고른다). uid 세 개를 주면 그 셋을 재료로 첫째의 자리에서 조합한다.
+  // 주지 않으면 조합할 수 있는 첫 유닛의 자리에서 조합한다.
   merge(uids) {
-    const picks = uids ?? core.mergeGroups(S.game)[0]?.uids.slice(0, MERGE_COUNT);
-    return confirmMerge(picks)?.id ?? null;
+    if (Array.isArray(uids)) return mergeHere(uids[0], uids)?.id ?? null;
+    return mergeHere(uids ?? core.mergeGroups(S.game)[0]?.uids[0])?.id ?? null;
   },
   openMerge: () => setMerge(true),
   closeMerge: () => setMerge(false),

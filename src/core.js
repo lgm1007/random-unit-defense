@@ -1,8 +1,8 @@
 // 게임 규칙과 계산. 화면을 전혀 모르고 Node 에서도 그대로 돈다.
 // 상태는 숫자와 배열만 든 평범한 객체라서 그대로 저장하고 되살릴 수 있다.
 import {
-  LIVES, FIRST_DRAWS, DRAWS_PER_ROUND, MERGE_COUNT, MERGE_RULE, mergeKey, TOTAL_ROUNDS,
-  UPGRADE_STEP, UPGRADE_MAX, upgradeCost, TICK,
+  LIVES, FIRST_DRAWS, DRAWS_PER_ROUND, DRAW_ODDS, MERGE_COUNT, MERGE_RULE, mergeKey, TOTAL_ROUNDS,
+  UPGRADE_STEP, UPGRADE_MAX, upgradeCost, TICK, RUBY_ROUNDS, EPIC_DRAW_COST, EPIC_GRADE,
 } from './config.js';
 import { UNITS, GRADES, FAMILIES, unitsOfGrade } from './units.js';
 import { roundSetup } from './rounds.js';
@@ -19,18 +19,20 @@ export function createGame(seed = 1, options = {}) {
     round: 1,
     lives: LIVES,
     gold: 0,
+    rubies: 0,
     draws: FIRST_DRAWS,
+    plainDraws: FIRST_DRAWS, // 남은 뽑기 가운데 일반만 나오는 첫 뽑기의 수
     phase: 'prep', // prep(준비) | wave(전투) | over(게임 오버) | clear(끝까지 막음)
     units: [], // { uid, id, slot, cd, haste }
     nextUid: 1,
     upgrades: Object.fromEntries(FAMILIES.map((f) => [f.id, 0])),
     enemies: [],
     nextEid: 1,
-    wave: null, // { setup, toSpawn, timer, leaked, killed }
+    wave: null, // { setup, toSpawn, bossLeft, timer, leaked, killed, bossKilled }
     last: null, // 직전 라운드의 결과
     time: 0,
     acc: 0,
-    totals: { kills: 0, leaks: 0, draws: 0, merges: 0, upgrades: 0 },
+    totals: { kills: 0, leaks: 0, draws: 0, merges: 0, upgrades: 0, epics: 0 },
   };
 }
 
@@ -46,7 +48,7 @@ export function freeSlots(state) {
   return SLOTS.filter((s) => !used.has(s));
 }
 
-// 박자 유닛과 같은 땅에 선 유닛은 공격이 빨라진다. 여럿이 겹치면 가장 큰 값만 쓴다.
+// 향기 유닛과 같은 땅에 선 유닛은 공격이 빨라진다. 여럿이 겹치면 가장 큰 값만 쓴다.
 export function refreshAura(state) {
   const bySlot = new Map(state.units.map((u) => [u.slot, u]));
   for (const u of state.units) u.haste = 0;
@@ -61,7 +63,7 @@ export function refreshAura(state) {
 }
 
 // 새 유닛이 설 자리. 빈 자리 가운데 그 유닛의 사거리로 길을 가장 길게 덮는 곳을 고른다.
-// 박자 유닛은 같은 땅에 센 유닛이 많은 곳을 고른다.
+// 향기 유닛은 같은 땅에 센 유닛이 많은 곳을 고른다.
 export function bestSlot(state, def, free = freeSlots(state)) {
   if (!free.length) return -1;
   const bySlot = new Map(state.units.map((u) => [u.slot, u]));
@@ -98,12 +100,37 @@ const playing = (state) => state.phase === 'prep' || state.phase === 'wave';
 // ───── 뽑기
 export const canDraw = (state) => playing(state) && state.draws > 0 && state.units.length < SLOTS.length;
 
+// 첫 뽑기는 일반만 나온다. 라운드가 끝나고 받은 뽑기는 DRAW_ODDS 의 확률로 일반, 레어, 에픽이 나온다.
 export function drawUnit(state) {
   if (!canDraw(state)) return null;
-  const pool = unitsOfGrade(0);
+  let grade = 0;
+  if (state.plainDraws > 0) {
+    state.plainDraws -= 1;
+  } else {
+    const roll = next(state, 'rngDraw');
+    let sum = 0;
+    for (let g = 0; g < DRAW_ODDS.length; g += 1) {
+      sum += DRAW_ODDS[g];
+      grade = g;
+      if (roll < sum) break;
+    }
+  }
+  const pool = unitsOfGrade(grade);
   const def = pool[Math.floor(next(state, 'rngDraw') * pool.length)];
   state.draws -= 1;
   state.totals.draws += 1;
+  return addUnit(state, def.id, bestSlot(state, def));
+}
+
+// ───── 에픽 유닛 뽑기: 루비 1개로 에픽 유닛 하나를 무작위로 얻는다
+export const canDrawEpic = (state) => playing(state) && state.rubies >= EPIC_DRAW_COST && state.units.length < SLOTS.length;
+
+export function drawEpic(state) {
+  if (!canDrawEpic(state)) return null;
+  const pool = unitsOfGrade(EPIC_GRADE);
+  const def = pool[Math.floor(next(state, 'rngDraw') * pool.length)];
+  state.rubies -= EPIC_DRAW_COST;
+  state.totals.epics += 1;
   return addUnit(state, def.id, bestSlot(state, def));
 }
 
@@ -134,16 +161,35 @@ export function canMerge(state, uids) {
 }
 
 // 재료 세 마리를 없애고 다음 등급의 유닛 하나를 무작위로 얻는다.
-export function mergeUnits(state, uids) {
-  if (!canMerge(state, uids)) return null;
+// 새 유닛은 재료 가운데 at(uid) 이 서 있던 자리에 선다. at 을 주지 않으면 첫 재료의 자리다.
+export function mergeUnits(state, uids, at = uids?.[0]) {
+  if (!canMerge(state, uids) || !uids.includes(at)) return null;
   const grade = defOf(unitById(state, uids[0])).grade;
-  const freed = uids.map((uid) => unitById(state, uid).slot);
+  const slot = unitById(state, at).slot;
   state.units = state.units.filter((u) => !uids.includes(u.uid));
   const pool = unitsOfGrade(grade + 1);
   const def = pool[Math.floor(next(state, 'rngDraw') * pool.length)];
   state.totals.merges += 1;
-  // 재료가 있던 세 자리 가운데 새 유닛에게 가장 좋은 곳에 선다.
-  return addUnit(state, def.id, bestSlot(state, def, freed));
+  return addUnit(state, def.id, slot);
+}
+
+// uid 유닛을 조합할 때 함께 재료가 될 두 마리. 길을 가장 적게 덮는 자리의 유닛부터 고른다. 조합할 수 없으면 null.
+export function mergeMates(state, uid) {
+  const unit = unitById(state, uid);
+  if (!unit || !playing(state)) return null;
+  const def = defOf(unit);
+  if (def.grade >= GRADES.length - 1) return null;
+  const key = mergeKey(def, state.mergeRule);
+  const others = state.units
+    .filter((u) => u.uid !== uid && mergeKey(defOf(u), state.mergeRule) === key)
+    .sort((a, b) => coverage(a.slot, defOf(a).range) - coverage(b.slot, defOf(b).range) || a.uid - b.uid);
+  return others.length >= MERGE_COUNT - 1 ? others.slice(0, MERGE_COUNT - 1).map((u) => u.uid) : null;
+}
+
+// uid 유닛의 자리에서 조합한다.
+export function mergeAt(state, uid) {
+  const mates = mergeMates(state, uid);
+  return mates ? mergeUnits(state, [uid, ...mates], uid) : null;
 }
 
 // ───── 계열 강화
@@ -173,7 +219,7 @@ export function moveUnit(state, uid, slot) {
 // setup 을 따로 주면 그 구성으로 싸운다(균형을 잴 때만 쓴다).
 export function startWave(state, setup = roundSetup(state.round)) {
   if (state.phase !== 'prep') return false;
-  state.wave = { setup, toSpawn: setup.count, timer: 0.4, leaked: 0, killed: 0 };
+  state.wave = { setup, toSpawn: setup.count, bossLeft: setup.boss ? 1 : 0, timer: 0.4, leaked: 0, killed: 0, bossKilled: 0 };
   state.enemies = [];
   state.phase = 'wave';
   state.acc = 0;
@@ -181,16 +227,19 @@ export function startWave(state, setup = roundSetup(state.round)) {
   return true;
 }
 
-function spawn(state, events) {
+// 보스는 그 라운드의 적이 모두 나온 뒤에 맨 끝에서 온다.
+function spawn(state, events, boss = null) {
   const w = state.wave;
   const s = w.setup;
   const e = {
     eid: state.nextEid,
-    look: s.look,
-    hp: s.hp,
-    maxHp: s.hp,
+    look: boss ? boss.look : s.look,
+    hp: boss ? boss.hp : s.hp,
+    maxHp: boss ? boss.hp : s.hp,
     speed: s.speed,
     gold: s.gold,
+    boss: !!boss,
+    cost: boss ? boss.lives : 1, // 길 끝을 통과하면 깎이는 목숨
     dist: 0,
     slow: 0,
     slowT: 0,
@@ -206,8 +255,9 @@ function spawn(state, events) {
   state.nextEid += 1;
   pathAt(0, e);
   state.enemies.push(e);
-  w.toSpawn -= 1;
-  events?.push({ type: 'spawn', eid: e.eid });
+  if (boss) w.bossLeft -= 1;
+  else w.toSpawn -= 1;
+  events?.push({ type: 'spawn', eid: e.eid, boss: e.boss, round: state.round });
 }
 
 function slowDown(e, amount, duration) {
@@ -324,10 +374,14 @@ function fire(state, unit, def, target, events) {
 
 function endWave(state, events) {
   const w = state.wave;
-  state.last = { round: state.round, leaked: w.leaked, killed: w.killed };
+  state.last = { round: state.round, leaked: w.leaked, killed: w.killed, bossKilled: w.bossKilled };
   state.wave = null;
   state.enemies = [];
   for (const u of state.units) u.cd = 0;
+  if (RUBY_ROUNDS.includes(state.round)) {
+    state.rubies += 1;
+    events?.push({ type: 'ruby', from: 'round', round: state.round, rubies: state.rubies });
+  }
   if (state.round >= TOTAL_ROUNDS) {
     state.phase = 'clear';
     events?.push({ type: 'clear' });
@@ -350,6 +404,9 @@ function tick(state, events) {
       spawn(state, events);
       w.timer += w.setup.interval;
     }
+  } else if (w.bossLeft > 0) {
+    w.timer -= dt;
+    if (w.timer <= 0) spawn(state, events, w.setup.boss);
   }
 
   for (const e of state.enemies) {
@@ -389,26 +446,31 @@ function tick(state, events) {
       state.gold += e.gold;
       w.killed += 1;
       state.totals.kills += 1;
-      events?.push({ type: 'kill', eid: e.eid, x: e.x, y: e.y, gold: e.gold });
+      events?.push({ type: 'kill', eid: e.eid, x: e.x, y: e.y, gold: e.gold, boss: e.boss, round: state.round });
+      if (e.boss) {
+        w.bossKilled += 1;
+        state.rubies += 1;
+        events?.push({ type: 'ruby', from: 'boss', round: state.round, rubies: state.rubies });
+      }
     } else if (e.dist >= PATH_LENGTH) {
       e.gone = true;
       changed = true;
-      state.lives -= 1;
+      state.lives -= e.cost;
       w.leaked += 1;
       state.totals.leaks += 1;
-      events?.push({ type: 'leak', eid: e.eid, lives: state.lives });
+      events?.push({ type: 'leak', eid: e.eid, lives: Math.max(0, state.lives), boss: e.boss, cost: e.cost });
     }
   }
   if (changed) state.enemies = state.enemies.filter((e) => !e.gone);
 
   if (state.lives <= 0) {
     state.lives = 0;
-    state.last = { round: state.round, leaked: w.leaked, killed: w.killed };
+    state.last = { round: state.round, leaked: w.leaked, killed: w.killed, bossKilled: w.bossKilled };
     state.phase = 'over';
     events?.push({ type: 'over', round: state.round });
     return;
   }
-  if (w.toSpawn === 0 && state.enemies.length === 0) endWave(state, events);
+  if (w.toSpawn === 0 && w.bossLeft === 0 && state.enemies.length === 0) endWave(state, events);
 }
 
 // 시간을 dt 초만큼 나아가게 한다. 전투 중일 때만 나아가고, 늘 같은 크기(TICK)로 쪼개 계산한다.
@@ -428,14 +490,16 @@ export function step(state, dt, events) {
 // ───── 저장과 되살리기(준비 단계의 상태만 다룬다)
 export function snapshot(state) {
   return {
-    v: 1,
+    v: 2,
     seed: state.seed,
     rngDraw: state.rngDraw,
     rngFight: state.rngFight,
     round: state.round,
     lives: state.lives,
     gold: state.gold,
+    rubies: state.rubies,
     draws: state.draws,
+    plainDraws: state.plainDraws,
     units: state.units.map((u) => [u.id, u.slot]),
     upgrades: { ...state.upgrades },
     totals: { ...state.totals },
@@ -443,15 +507,17 @@ export function snapshot(state) {
 }
 
 export function restore(data) {
-  if (!data || data.v !== 1) return null;
+  if (!data || data.v !== 2) return null;
   const state = createGame(data.seed); // 조합 규칙은 저장하지 않고 늘 지금 설정을 따른다
   const int = (v, lo, hi) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : null);
   const round = int(data.round, 1, TOTAL_ROUNDS);
   const lives = int(data.lives, 1, LIVES);
   const gold = int(data.gold, 0, 1e9);
   const draws = int(data.draws, 0, 1e6);
-  if (round === null || lives === null || gold === null || draws === null || !Array.isArray(data.units)) return null;
-  Object.assign(state, { round, lives, gold, draws, rngDraw: data.rngDraw >>> 0, rngFight: data.rngFight >>> 0 });
+  const rubies = int(data.rubies, 0, 1e6);
+  const plainDraws = int(data.plainDraws, 0, FIRST_DRAWS);
+  if (round === null || lives === null || gold === null || draws === null || rubies === null || plainDraws === null || !Array.isArray(data.units)) return null;
+  Object.assign(state, { round, lives, gold, draws, rubies, plainDraws: Math.min(plainDraws, draws), rngDraw: data.rngDraw >>> 0, rngFight: data.rngFight >>> 0 });
   const used = new Set();
   for (const item of data.units) {
     const [id, slot] = Array.isArray(item) ? item : [];

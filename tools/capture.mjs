@@ -264,6 +264,8 @@ function encodeGif(frames, width, height, delayCs) {
 }
 
 const API = 'const api = window.randomUnitDefense;';
+// 조합할 수 있는 첫 유닛과 그 유닛이 선 자리의 단추
+const POINT = `const pick = api.units.find((v) => v.uid === api.mergeGroups[0].uids[0]); const cell = document.querySelector('.cell[data-slot="' + pick.slot + '"]');`;
 const mode = process.argv[2];
 
 try {
@@ -285,23 +287,23 @@ try {
     await b.open('/index.html?seed=21');
     await b.run(`${API} api.hold(true); api.start(); api.auto(6, 'draw'); api.drawAll(); api.select(null); api.advance(1); api.startRound(); api.advance(9.5); document.querySelector('#toast').hidden = true;`);
     await save('battle');
-    // 조합: 묶음을 골라 재료 셋이 표시된 모습
+    // 조합: 조합을 누르고 똑같은 유닛 가운데 하나를 가리킨 모습
     await b.open('/index.html?seed=21');
-    await b.run(`${API} api.hold(true); api.start(); api.auto(3, 'draw'); api.drawAll(); api.advance(1); api.openMerge(); document.querySelector('.group').click(); api.advance(0.4); document.querySelector('#toast').hidden = true;`);
+    await b.run(`${API} api.hold(true); api.start(); api.drawAll(); for (let r = 2; r < 15 && !api.mergeGroups.length; r += 1) { api.auto(r, 'draw'); api.drawAll(); } api.advance(1); api.openMerge(); ${POINT} cell.dispatchEvent(new PointerEvent('pointerenter')); api.advance(0.4); document.querySelector('#toast').hidden = true;`);
     await save('merge');
-    await b.run(`${API} document.querySelector('[data-key="merge-go"]').click(); api.advance(0.15);`);
+    await b.run(`${API} ${POINT} cell.click(); api.advance(0.15);`);
     await save('merged');
     // 강화: 골드로 계열을 올린 모습
     await b.open('/index.html?seed=21');
     await b.run(`${API} api.hold(true); api.start(); api.auto(6, 'merge'); api.drawAll(); api.advance(1); const u = api.units.find((v) => v.family === 'spirit') ?? api.units[0]; api.upgrade(u.family); api.upgrade(u.family); api.select(u.uid); api.advance(0.15); document.querySelector('#toast').hidden = true;`);
     await save('upgrade');
-    // 뒤쪽 라운드: 조합과 강화를 거친 20라운드
+    // 보스 라운드: 조합과 강화를 거친 20라운드. 적 스무 마리 뒤에 보스가 온다
     await b.open('/index.html?seed=21&round=20');
-    await b.run(`${API} api.hold(true); api.start(); api.prepare('both'); api.select(null); api.advance(1); api.startRound(); api.advance(11.4); document.querySelector('#toast').hidden = true;`);
+    await b.run(`${API} api.hold(true); api.start(); api.prepare('both'); api.select(null); api.advance(1); api.startRound(); api.advance(${process.env.LATE ?? 17}); document.querySelector('#toast').hidden = true;`);
     await save('late');
     // 게임 오버
     await b.open('/index.html?seed=21');
-    await b.run(`${API} api.hold(true); api.start(); api.auto(31, 'draw');`);
+    await b.run(`${API} api.hold(true); api.start(); api.auto(51, 'draw');`);
     await save('over');
     // 도감
     await b.open('/index.html?seed=21');
@@ -321,7 +323,7 @@ try {
     const W = 560;
     const H = 315;
     const b = await launch(W, H, 1);
-    await b.open(`/index.html?seed=${process.env.SEED ?? 22}`); // 2라운드에 똑같은 유닛 3마리 묶음이 둘 생기는 씨앗
+    await b.open(`/index.html?seed=${process.env.SEED ?? 49}`); // 2라운드에 레어가 뽑히고 똑같은 유닛 3마리가 모이는 씨앗
     const frames = [];
     let recording = true;
     const keep = process.env.OUT; // 주면 그 폴더에 열 장마다 한 장씩 png 로도 남긴다
@@ -348,24 +350,19 @@ try {
     await click('#btn-wave');
     for (let i = 0; i < 150 && (await b.run(`${API} return api.state;`)) === 'wave'; i += 1) await sleep(200);
     await sleep(900);
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 3; i += 1) {
       await click('#btn-draw');
-      await sleep(380);
+      await sleep(450);
     }
     await sleep(500);
     if (await b.run(`${API} return api.mergeGroups.length;`)) {
       await click('#btn-merge');
-      await sleep(700);
-      await click('.group');
       await sleep(900);
-      await click('[data-key="merge-go"]');
-      await sleep(1300);
-      if (await b.run(`${API} return api.mergeGroups.length;`)) {
-        await click('.group');
-        await sleep(700);
-        await click('[data-key="merge-go"]');
-        await sleep(1200);
-      }
+      // 똑같은 유닛 가운데 하나를 가리켰다가 누른다. 그 자리에 다음 등급 유닛이 나온다.
+      await b.run(`${API} ${POINT} cell.dispatchEvent(new PointerEvent('pointerenter'));`);
+      await sleep(900);
+      await b.run(`${API} ${POINT} cell.click();`);
+      await sleep(1400);
       await b.run(`${API} api.closeMerge();`);
     }
     await b.run(`const up = [...document.querySelectorAll('.up')].find((el) => !el.disabled); if (up) up.click();`);
@@ -389,12 +386,16 @@ try {
       ['대기 화면', ''],
       ['뽑기', `${API} api.hold(true); api.start(); api.draw(); api.draw(); api.advance(1);`],
       ['전투', `${API} api.drawAll(); api.startRound(); api.advance(8);`],
-      ['조합', `${API} api.finishRound(); api.auto(4, 'draw'); api.drawAll(); api.advance(1); api.openMerge(); document.querySelector('.group')?.click();`],
+      ['조합', `${API} api.finishRound(); api.drawAll(); for (let r = api.round + 1; r < 15 && !api.mergeGroups.length; r += 1) { api.auto(r, 'draw'); api.drawAll(); } api.advance(1); api.openMerge(); ${POINT} cell.dispatchEvent(new PointerEvent('pointerenter'));`],
       ['가진 유닛', `${API} api.closeMerge(); api.select(null);`],
       ['강화', `${API} api.upgrade('spirit'); api.select(api.units[0].uid); api.advance(1);`],
+      ['보스 라운드', `${API} api.select(null); api.auto(10, 'both'); api.startRound(); api.advance(15);`],
+      ['보스 다음 준비', `${API} api.finishRound(); api.select(api.units[0]?.uid ?? null);`],
+      // 가진 유닛 표가 다섯 줄이고 설명이 긴 유닛을 고른, 옆 패널이 가장 빠듯한 경우
+      ['뒤쪽 라운드', `${API} api.auto(41, 'both'); api.give('frost-4'); api.give('venom-5'); api.select(api.units[api.units.length - 1].uid);`],
       ['도감', `${API} api.openBook();`],
       ['도움말', `${API} api.closeModal(); api.openHelp();`],
-      ['게임 오버', `${API} api.closeModal(); api.auto(31, 'draw');`],
+      ['게임 오버', `${API} api.closeModal(); api.auto(51, 'draw');`],
     ];
     let bad = 0;
     for (const [w, h, name] of sizes) {
@@ -421,7 +422,7 @@ try {
           const cut = [];
           for (const el of document.querySelectorAll('#stage .btn, #stage .hint, #stage .unit__name, #stage .enemy__note, #stage .up__name, #stage .toast, #stage .detail, #stage .over__box, #stage .modal__box, #stage .top, #stage .roster__family, #stage .roster__grade, #stage .enemy__name, #stage .enemy__stat, #stage .card__title')) {
             if (!el.offsetParent || getComputedStyle(el).visibility === 'hidden') continue;
-            if (el.scrollWidth > el.clientWidth + 1 || (el.matches('.detail, .top') && el.scrollHeight > el.clientHeight + 1)) cut.push((el.id || el.className) + ':' + el.textContent.trim().slice(0, 14));
+            if (el.scrollWidth > el.clientWidth + 1 || (el.matches('.detail, .top') && el.scrollHeight > el.clientHeight + 1)) cut.push((el.id || el.className) + ':' + el.textContent.trim().slice(0, 14) + ' (' + el.scrollWidth + '×' + el.scrollHeight + ' > ' + el.clientWidth + '×' + el.clientHeight + ')');
           }
           return { scroll: [de.scrollWidth, de.scrollHeight, innerWidth, innerHeight], stage: [Math.round(stage.width), Math.round(stage.height)], over: [...new Set(over)].slice(0, 6), cut: cut.slice(0, 6), state: window.randomUnitDefense.state };
         `);
@@ -463,23 +464,26 @@ try {
       const near = (a, b) => Math.abs(a - b) < 1e-6;
       check('적이 한 줄로 땅 사이 길 위에 있다', api.enemies.length > 2 && api.enemies.every((e) => e.x >= -2.5 && e.x <= 7.001 && e.y >= -1 && e.y <= 5.001 && (near(e.y, 5) || near(e.x, 7) || near(e.y, 2) || near(e.x, 3))));
       api.finishRound();
-      check('라운드가 끝나면 2라운드 준비, 뽑기 +6, 골드 20', api.state === 'prep' && api.round === 2 && api.draws === 6 && api.gold === 20);
+      check('라운드가 끝나면 2라운드 준비, 뽑기 +3, 골드 20', api.state === 'prep' && api.round === 2 && api.draws === 3 && api.gold === 20);
+      check('루비가 없으면 에픽 뽑기 단추가 꺼져 있다', api.rubies === 0 && document.querySelector('#btn-epic').disabled);
       key('a');
-      check('A 키로 모두 뽑기', api.units.length === 11 && api.draws === 0);
+      check('A 키로 모두 뽑기', api.units.length === 8 && api.draws === 0);
       const table = [...document.querySelectorAll('.roster__unit')].reduce((sum, el) => sum + Number(el.querySelector('b').textContent), 0);
       check('가진 유닛 표의 숫자를 더하면 유닛 수와 같다', table === api.units.length);
       // 똑같은 유닛 3마리가 모일 때까지 라운드를 넘긴다.
-      for (let i = 0; i < 6 && !api.mergeGroups.length; i += 1) { api.startRound(); api.finishRound(); api.drawAll(); }
+      for (let i = 0; i < 10 && !api.mergeGroups.length; i += 1) { api.startRound(); api.finishRound(); api.drawAll(); }
       const groups = api.mergeGroups;
       const byId = (uid) => api.units.find((u) => u.uid === uid).id;
       check('똑같은 유닛 3마리 이상이 조합 묶음이 된다', groups.length > 0 && groups.every((g) => g.uids.length >= 3 && new Set(g.uids.map(byId)).size === 1));
       check('조합할 수 있는 유닛이 가진 유닛 표에 표시된다', document.querySelectorAll('.roster__unit[data-ready]').length === groups.length);
       click('#btn-merge');
+      check('조합을 누르면 조합할 유닛을 고르는 상태가 된다', api.merging);
       const before = api.units.length;
-      click('.group');
-      click('[data-key="merge-go"]');
-      const made = api.units.filter((u) => u.grade === '레어');
-      check('조합하기를 누르면 똑같은 3마리가 레어 1마리로', api.units.length === before - 2 && made.length === 1);
+      const order = ['일반', '레어', '에픽', '유니크', '레전드'];
+      const target = api.units.find((u) => u.uid === groups[0].uids[0]);
+      click('.cell[data-slot="' + target.slot + '"]');
+      const made = [api.units.find((u) => u.slot === target.slot)];
+      check('똑같은 3마리 가운데 하나를 누르면 그 자리에 다음 등급 1마리가 생긴다', api.units.length === before - 2 && !!made[0] && !groups[0].uids.includes(made[0].uid) && order.indexOf(made[0].grade) === order.indexOf(target.grade) + 1);
       api.closeMerge();
       const gold = api.gold;
       const fam = made[0].family;
@@ -491,11 +495,33 @@ try {
       click('.cell[data-slot="' + unit.slot + '"]');
       free.click();
       check('유닛을 누르고 빈 자리를 누르면 옮겨진다', api.units.find((u) => u.uid === unit.uid).slot === Number(free.dataset.slot));
+      api.select(null);
+      click('.cell[data-slot="' + api.units[0].slot + '"]');
+      const chosen = api.selected;
+      click('[data-key="move"]');
+      click('[data-key="move"]');
+      check('유닛 정보 안의 단추를 눌러도 선택은 남는다', chosen === api.units[0].uid && api.selected === chosen);
+      click('#btn-speed-2');
+      check('유닛을 고른 뒤 다른 단추를 누르면 선택이 풀린다', api.selected === null);
+      click('#btn-speed-1');
+      click('.cell[data-slot="' + api.units[0].slot + '"]');
+      click('.up[data-family="spirit"]');
+      check('강화 단추를 눌러도 선택이 풀린다', api.selected === null);
       key('r');
       check('R 키로 라운드 시작', api.state === 'wave');
       api.finishRound();
-      api.auto(31, 'draw');
-      check('적 5마리가 통과하면 게임 오버', api.state === 'over' && api.lives === 0 && !document.querySelector('#screen-over').hidden);
+      // 10라운드의 보스를 처치하면 루비를 얻고, 루비로 에픽 유닛을 뽑는다.
+      api.auto(10, 'both');
+      check('10라운드에 보스가 있다', api.round === 10 && !!api.boss && api.boss.lives === 3);
+      api.startRound();
+      api.finishRound();
+      check('보스를 처치하면 루비 1개', api.last.bossKilled === 1 && api.rubies === 1 && !document.querySelector('#btn-epic').disabled);
+      const count = api.units.length;
+      click('#btn-epic');
+      const epic = api.units[api.units.length - 1];
+      check('에픽 뽑기를 누르면 루비 1개로 에픽 유닛 1마리', api.units.length === count + 1 && epic.grade === '에픽' && api.rubies === 0 && document.querySelector('#btn-epic').disabled);
+      api.auto(51, 'draw');
+      check('목숨을 모두 잃으면 게임 오버', api.state === 'over' && api.lives === 0 && !document.querySelector('#screen-over').hidden);
       click('#btn-again');
       check('다시 시작하면 1라운드, 목숨 5, 유닛 없음', api.state === 'prep' && api.round === 1 && api.lives === 5 && api.units.length === 0 && api.draws === 5);
       return out;
@@ -509,7 +535,7 @@ try {
     const messages = await b.run(`
       const api = document.getElementById('game').contentWindow.randomUnitDefense;
       api.start(); api.drawAll(); api.startRound(); api.finishRound();
-      api.auto(31, 'draw');
+      api.auto(51, 'draw');
       document.getElementById('game').contentDocument.querySelector('#btn-again').click();
       await new Promise((r) => setTimeout(r, 200));
       return window.messages;
@@ -541,8 +567,15 @@ try {
     console.log(`콘솔 오류와 경고: ${b.errors.length ? b.errors.join(' | ') : '없음'}`);
     console.log(bad ? `확인할 곳 ${bad}군데` : '넘치거나 잘린 곳 없음');
     b.close();
+  } else if (mode === 'sprites') {
+    // 그림 모아 보기 화면을 찍는다. OUT 에 저장할 파일, Y 에 스크롤할 높이를 준다.
+    const b = await launch(1000, Number(process.env.H ?? 1000), 1);
+    await b.open('/tools/sprites.html');
+    await b.run(`window.scrollTo(0, ${Number(process.env.Y ?? 0)})`);
+    await sleep(150);
+    writeFileSync(process.env.OUT ?? join(tmpdir(), 'sprites.png'), await b.shot());
   } else {
-    console.log('사용: node tools/capture.mjs shots | gif | check');
+    console.log('사용: node tools/capture.mjs shots | gif | check | sprites');
   }
 } finally {
   server.close();

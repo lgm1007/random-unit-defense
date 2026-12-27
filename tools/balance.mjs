@@ -1,6 +1,6 @@
 // 갈래별 세기를 잰다. 같은 등급의 한 갈래 유닛 여섯으로 적을 하나도 놓치지 않고 막을 수 있는 적의 체력을 재고,
 // 같은 등급 아홉 갈래의 평균에 대한 비율로 보여 준다.
-// 박자, 서리, 뿔처럼 남을 돕는 갈래는 "다른 갈래 다섯 + 이 갈래 하나"가 "그 갈래 여섯"에 비해 얼마나 되는지도 함께 잰다.
+// 향기, 서리, 뿔처럼 남을 돕는 갈래는 "다른 갈래 다섯 + 이 갈래 하나"가 "그 갈래 여섯"에 비해 얼마나 되는지도 함께 잰다.
 // 사용: node tools/balance.mjs [등급 번호 0~4 ...]
 import { createGame, startWave, step, refreshAura, bestSlot } from '../src/core.js';
 import { arrange } from '../src/bot.js';
@@ -56,7 +56,7 @@ for (const g of grades.length ? grades : [0, 2, 4]) {
   console.log(['유닛', '갈래', '막는 체력', '평균 대비'].join('\t'));
   for (const { u, cap } of rows) console.log([u.name, u.line, Math.round(cap), (cap / mean).toFixed(2)].join('\t'));
   // 혼자서는 약하고 남을 돕는 갈래: 다른 갈래 여섯 가운데 하나를 이 유닛으로 바꿨을 때의 비율
-  for (const key of ['tempo', 'frost', 'horn']) {
+  for (const key of ['bloom', 'frost', 'horn']) {
     const helper = units.find((u) => u.line === key);
     const gains = [];
     for (const u of units) {

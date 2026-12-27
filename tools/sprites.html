@@ -9,6 +9,9 @@
       body { margin: 0; padding: 12px; font: 12px system-ui, sans-serif; color: #dfe5ee; background: #1a1e2a; }
       h2 { margin: 14px 0 6px; font-size: 13px; }
       .grid { display: grid; grid-template-columns: repeat(9, 104px); gap: 6px; }
+      #enemies { grid-template-columns: repeat(10, 94px); }
+      #enemies .item { background: #a8946c; color: #1b1f2b; }
+      #enemies-small { background: #dcc79a; }
       .item { display: grid; justify-items: center; gap: 2px; padding: 4px 0; background: #3f6b52; border-radius: 6px; }
       .item canvas { width: 88px; height: 88px; }
       .small { display: flex; flex-wrap: wrap; gap: 2px; background: #3f6b52; padding: 6px; width: max-content; max-width: 980px; }
@@ -17,18 +20,18 @@
     </style>
   </head>
   <body>
-    <p>유닛 45종과 적 30종의 그림을 한 화면에서 본다. 유닛은 가로가 갈래, 세로가 등급이다.</p>
+    <p>유닛 45종과 적 50종, 보스 5종의 그림을 한 화면에서 본다. 유닛은 가로가 갈래, 세로가 등급이다.</p>
     <div class="grid" id="grid"></div>
     <h2>전장 크기(44px)와 작은 틀 크기(22px)</h2>
     <div class="small" id="small"></div>
     <div class="small tiny" id="tiny" style="margin-top: 6px"></div>
-    <h2>적 30종 (라운드 순서)</h2>
+    <h2>적 50종 (라운드 순서)과 보스 5종</h2>
     <div class="grid" id="enemies"></div>
     <h2>전장 크기(26px)</h2>
     <div class="small" id="enemies-small"></div>
     <script type="module">
       import { UNIT_LIST } from '../src/units.js';
-      import { ENEMIES } from '../src/rounds.js';
+      import { ENEMIES, BOSSES } from '../src/rounds.js';
       import { unitCanvas, enemyCanvas } from '../src/sprites.js';
       const grid = document.getElementById('grid');
       for (const u of UNIT_LIST) {
@@ -40,7 +43,7 @@
         document.getElementById('tiny').append(unitCanvas(u.id, 22));
       }
       const enemies = document.getElementById('enemies');
-      ENEMIES.forEach((enemy, look) => {
+      [...ENEMIES, ...BOSSES].forEach((enemy, look) => {
         const item = document.createElement('div');
         item.className = 'item';
         item.append(enemyCanvas(look, 88), document.createTextNode(`${look + 1} ${enemy.name}`));

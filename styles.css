@@ -166,6 +166,18 @@ body {
   border-color: #c2f5ec;
 }
 
+.btn--epic:not(:disabled) {
+  color: #2a1040;
+  background: #d5a6ff;
+  border-color: #f0dcff;
+}
+
+.btn--epic .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+}
+
 .btn--merge:not(:disabled) {
   color: #1f1440;
   background: var(--violet);
@@ -249,6 +261,14 @@ body {
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #fff3bf 0 18%, #ffd45a 40%, #c98a12 100%);
   box-shadow: inset 0 0 0 0.09em #7a5208;
+}
+
+.ruby {
+  flex: 0 0 auto;
+  width: 0.95em;
+  height: 1.05em;
+  background: linear-gradient(160deg, #ffc2cf 0 18%, #ff5d73 45%, #a81f3d 100%);
+  clip-path: polygon(50% 0, 100% 36%, 50% 100%, 0 36%);
 }
 
 .top__enemies {
@@ -442,6 +462,34 @@ body {
 .enemy canvas {
   width: 3.6em;
   height: 3.6em;
+}
+
+/* 보스가 오는 라운드에는 적과 보스를 나란히 놓는다 */
+.enemy[data-boss] {
+  grid-template-columns: 3.2em minmax(0, 1fr) 3.2em minmax(0, 1.05fr);
+  gap: 0.5em;
+}
+
+.enemy[data-boss] canvas {
+  width: 3.2em;
+  height: 3.2em;
+}
+
+.enemy[data-boss] .enemy__name,
+.enemy[data-boss] .enemy__stat {
+  display: block;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.enemy[data-boss] .enemy__name {
+  font-size: 1.2em;
+}
+
+.enemy[data-boss] .enemy__stat {
+  font-size: 1.02em;
 }
 
 .enemy__name {
@@ -642,6 +690,55 @@ body {
   font-weight: 700;
 }
 
+/* 가로 화면: 수치는 이름 아래에 값을 둔다(값 옆에 +%가 붙어도 줄이 늘지 않는다) */
+.stage[data-layout='wide'] .panel .stat {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0;
+  padding: 0.22em 0.3em;
+}
+
+.stage[data-layout='wide'] .panel .stat dt {
+  font-size: 0.98em;
+}
+
+.stage[data-layout='wide'] .panel .stat dd {
+  font-size: 1.3em;
+}
+
+/* 가진 유닛 표가 네 줄, 다섯 줄이 되면 칸을 낮추고 유닛 그림을 줄여 유닛 정보의 자리를 남긴다 */
+.stage[data-layout='wide'][data-rows='4'] .roster__unit,
+.stage[data-layout='wide'][data-rows='4'] .roster__none {
+  height: 2.5em;
+}
+
+.stage[data-layout='wide'][data-rows='4'] .roster__unit canvas {
+  width: 2.15em;
+  height: 2.15em;
+}
+
+.stage[data-layout='wide'][data-rows='5'] .roster__unit,
+.stage[data-layout='wide'][data-rows='5'] .roster__none {
+  height: 2.1em;
+}
+
+.stage[data-layout='wide'][data-rows='5'] .roster__unit canvas {
+  width: 1.85em;
+  height: 1.85em;
+}
+
+.stage[data-layout='wide'][data-rows='4'] .detail .unit,
+.stage[data-layout='wide'][data-rows='5'] .detail .unit {
+  grid-template-columns: 4.6em minmax(0, 1fr);
+}
+
+.stage[data-layout='wide'][data-rows='4'] .detail .unit canvas,
+.stage[data-layout='wide'][data-rows='5'] .detail .unit canvas {
+  width: 4.6em;
+  height: 4.6em;
+}
+
 .trait {
   font-size: 1.25em;
   line-height: 1.4;
@@ -696,6 +793,9 @@ body {
 
 /* 조합 */
 .groups {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   display: grid;
   gap: 0.45em;
   overflow-y: auto;
@@ -815,7 +915,7 @@ body {
   border-radius: 28%;
 }
 
-.up__mark--machine {
+.up__mark--plant {
   clip-path: polygon(50% 0, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%);
 }
 
@@ -936,6 +1036,17 @@ body {
 .title__small a {
   margin-left: 0.5em;
   color: #ffffff;
+}
+
+/* 작은 틀에서는 테두리가 1px 아래로 줄지 않아 자리가 모자란다. 유닛 정보의 보조 문구를 뺀다 */
+.stage[data-tiny] .detail .note {
+  display: none;
+}
+
+.stage[data-tiny][data-layout='wide'] .detail {
+  gap: 0.2em;
+  padding-top: 0.45em;
+  padding-bottom: 0.45em;
 }
 
 .stage[data-tiny] .title__box {
@@ -1242,6 +1353,11 @@ body {
   flex: 1 1 auto;
   padding: 0 0.5em;
   font-size: 1.4em;
+}
+
+/* 세로 화면은 좁아서 모두 뽑기 단추를 뺀다(단축키 A 는 남는다) */
+.stage[data-layout='tall'] .actions__row #btn-draw-all {
+  display: none;
 }
 
 .stage[data-layout='tall'] .actions__row .btn--draw,

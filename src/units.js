@@ -1,5 +1,6 @@
 // 유닛 45종. 등급 다섯 단계 × 계열 셋 × 계열마다 세 갈래.
 // 한 갈래는 같은 특성을 등급이 오를수록 세게 쓴다(불씨 → 도깨비불 → 불기둥 → 용암 정령 → 태양의 화신).
+// 계열은 정령형, 동물형, 식물형이다.
 
 // 등급. power 는 일반 등급 하나를 1로 본 세기다. 세 마리를 조합하면 3이 아니라 3.6이 되므로 조합할수록 이득이다.
 export const GRADES = [
@@ -12,8 +13,8 @@ export const GRADES = [
 
 export const FAMILIES = [
   { id: 'spirit', name: '정령형', color: '#58c7d8', note: '사거리 보통. 여러 적을 한꺼번에 다룬다' },
-  { id: 'beast', name: '짐승형', color: '#e0935a', note: '사거리가 짧고 한 마리에게 세다' },
-  { id: 'machine', name: '기계형', color: '#9fb0c8', note: '사거리가 길다' },
+  { id: 'beast', name: '동물형', color: '#e0935a', note: '사거리가 짧고 한 마리에게 세다' },
+  { id: 'plant', name: '식물형', color: '#8fcf6a', note: '사거리가 길다' },
 ];
 
 const BASE_DPS = 10; // 일반 등급의 기준 초당 피해
@@ -54,23 +55,23 @@ const LINES = [
     chance: [0.2, 0.22, 0.25, 0.28, 0.35], duration: [0.6, 0.7, 0.8, 0.9, 1.1],
   },
   {
-    key: 'cannon', family: 'machine', label: '포', kind: 'pierce', share: 0.68, interval: 2.0, range: 3.6,
-    names: ['나사 총', '석궁 인형', '증기 대포', '철갑 포탑', '혜성포'],
+    key: 'thorn', family: 'plant', label: '가시', kind: 'pierce', share: 0.68, interval: 2.0, range: 3.6,
+    names: ['엉겅퀴', '선인장', '장미', '가시덩굴', '가시 거목'],
     width: 0.4,
   },
   {
-    key: 'rapid', family: 'machine', label: '연사', kind: 'rapid', share: 0.85, interval: 0.22, range: 2.8,
-    names: ['태엽 병정', '깡통 사수', '쌍발 포탑', '회전포', '강철 폭풍'],
+    key: 'seed', family: 'plant', label: '씨앗', kind: 'rapid', share: 0.85, interval: 0.22, range: 2.8,
+    names: ['완두', '옥수수', '해바라기', '석류나무', '세계수'],
   },
   {
-    key: 'tempo', family: 'machine', label: '박자', kind: 'aura', share: 0.3, interval: 1.0, range: 2.6,
-    names: ['태엽 종', '메트로놈', '괘종시계', '시계탑', '천문 시계'],
+    key: 'bloom', family: 'plant', label: '향기', kind: 'aura', share: 0.3, interval: 1.0, range: 2.6,
+    names: ['민들레', '라벤더', '백합', '연꽃', '벚나무'],
     haste: [0.15, 0.18, 0.22, 0.28, 0.36],
   },
 ];
 
 export const TRAIT_NAMES = {
-  splash: '범위', slow: '감속', chain: '연쇄', crit: '치명타', poison: '중독', stun: '기절', pierce: '관통', rapid: '연사', aura: '박자',
+  splash: '범위', slow: '감속', chain: '연쇄', crit: '치명타', poison: '중독', stun: '기절', pierce: '관통', rapid: '연사', aura: '향기',
 };
 
 const pct = (v) => `${Math.round(v * 100)}%`;
@@ -90,13 +91,13 @@ function describe(u) {
     case 'crit':
       return `${pct(t.chance)} 확률로 ${t.times}배의 피해를 준다.`;
     case 'poison':
-      return `맞은 적은 ${t.duration}초 동안 1초마다 ${fmt(t.dps)}의 피해를 받는다. 중독되지 않은 적을 먼저 노린다.`;
+      return `${t.duration}초 동안 1초마다 ${fmt(t.dps)}의 피해를 준다. 중독되지 않은 적부터 노린다.`;
     case 'stun':
       return `${pct(t.chance)} 확률로 적을 ${t.duration}초 동안 멈춘다.`;
     case 'pierce':
-      return '탄이 사거리 끝까지 곧게 나아가며 닿는 적을 모두 맞힌다.';
+      return '가시가 사거리 끝까지 곧게 나아가며 닿는 적을 모두 맞힌다.';
     case 'rapid':
-      return '약한 탄을 쉬지 않고 쏜다.';
+      return '작은 씨앗을 쉬지 않고 쏜다.';
     case 'aura':
       return `같은 땅에 선 유닛의 공격 속도를 ${pct(t.haste)} 올린다.`;
     default:

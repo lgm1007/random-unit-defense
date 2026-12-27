@@ -1,10 +1,9 @@
 // 정해진 규칙대로 조작하는 프로그램. 난이도를 잴 때(tools/sim.mjs)와 시연할 때(API 의 auto) 쓴다.
 import { GRADES, FAMILIES } from './units.js';
-import { MERGE_COUNT } from './config.js';
 import {
-  canDraw, drawUnit, mergeGroups, mergeUnits, canUpgrade, upgrade, upgradeCostOf, defOf, bestSlot, refreshAura, startWave, step,
+  canDraw, drawUnit, canDrawEpic, drawEpic, mergeGroups, mergeAt, canUpgrade, upgrade, upgradeCostOf, defOf, bestSlot, refreshAura, startWave, step,
 } from './core.js';
-import { SLOTS } from './path.js';
+import { SLOTS, coverage } from './path.js';
 import { next } from './rng.js';
 
 // 방식마다 하는 일이 다르다. 넷의 차이가 조합, 강화, 자리의 몫이다.
@@ -19,7 +18,7 @@ export const POLICIES = {
 
 const powerOf = (unit) => GRADES[defOf(unit).grade].power;
 
-// 센 유닛부터 좋은 자리에 다시 세운다. 박자 유닛은 마지막에 센 유닛 곁으로 보낸다.
+// 센 유닛부터 좋은 자리에 다시 세운다. 향기 유닛은 마지막에 센 유닛 곁으로 보낸다.
 export function arrange(state) {
   const order = [...state.units].sort((a, b) => {
     const aa = defOf(a).trait.kind === 'aura' ? 1 : 0;
@@ -76,10 +75,18 @@ export function prepare(state, policy = 'full') {
       drawUnit(state);
       acted = true;
     }
+    while (canDrawEpic(state)) {
+      drawEpic(state); // 루비가 생기는 대로 에픽 유닛을 뽑는다
+      acted = true;
+    }
     if (p.merge) {
       for (let groups = mergeGroups(state); groups.length; groups = mergeGroups(state)) {
         const g = groups[groups.length - 1]; // 낮은 등급부터
-        mergeUnits(state, g.uids.slice(0, MERGE_COUNT));
+        // 같은 유닛 가운데 길을 가장 길게 덮는 자리에서 조합한다.
+        const byUid = new Map(state.units.map((u) => [u.uid, u]));
+        const cover = (uid) => coverage(byUid.get(uid).slot, defOf(byUid.get(uid)).range);
+        const at = g.uids.reduce((best, uid) => (cover(uid) > cover(best) ? uid : best), g.uids[0]);
+        mergeAt(state, at);
         acted = true;
       }
     }

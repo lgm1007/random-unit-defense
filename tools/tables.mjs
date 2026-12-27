@@ -31,6 +31,8 @@ const passed = {}; // 방식 → 라운드별로 그 라운드를 넘긴 판 수
 const summary = [];
 const firstSeen = GRADES.map(() => []); // "조합과 강화"에서 등급이 처음 나온 라운드
 const topGrade = GRADES.map(() => 0); // "조합과 강화"에서 판이 끝날 때까지 나온 가장 높은 등급
+const bossMet = {}; // "조합과 강화"에서 라운드 → 보스를 만난 판 수
+const bossDown = {}; // 그 가운데 처치한 판 수
 for (const key of Object.keys(POLICIES)) {
   passed[key] = Array(TOTAL_ROUNDS + 2).fill(0);
   const ends = [];
@@ -43,6 +45,10 @@ for (const key of Object.keys(POLICIES)) {
       playRound(state, key);
       // 라운드를 치른 뒤의 유닛으로 본다. 그 라운드의 준비 단계에서 조합한 결과가 들어 있다.
       const at = state.last.round;
+      if (key === 'both' && roundSetup(at).boss) {
+        bossMet[at] = (bossMet[at] ?? 0) + 1;
+        bossDown[at] = (bossDown[at] ?? 0) + state.last.bossKilled;
+      }
       for (const u of state.units) if (seen[defOf(u).grade] === null) seen[defOf(u).grade] = at;
     }
     if (key === 'both') {
@@ -61,10 +67,10 @@ for (const key of Object.keys(POLICIES)) {
 }
 const show = (v) => (v > TOTAL_ROUNDS ? '끝까지' : `${v}라운드`);
 console.log(`\n## 방식별 도달 라운드 (방식마다 ${games}판${mergeRule ? `, 조합 규칙 ${mergeRule}` : ''})\n`);
-console.log('| 방식 | 하위 10% | 가운데 | 상위 10% | 10라운드를 넘긴 판 | 20라운드를 넘긴 판 | 30라운드까지 막은 판 |');
-console.log('| --- | ---: | ---: | ---: | ---: | ---: | ---: |');
+console.log(`| 방식 | 하위 10% | 가운데 | 상위 10% | 10라운드를 넘긴 판 | 20라운드를 넘긴 판 | 30라운드를 넘긴 판 | 40라운드를 넘긴 판 | ${TOTAL_ROUNDS}라운드까지 막은 판 |`);
+console.log('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
 for (const { key, ends, clears } of summary) {
-  console.log(`| ${POLICIES[key].name} | ${show(quantile(ends, 0.1))} | ${show(quantile(ends, 0.5))} | ${show(quantile(ends, 0.9))} | ${pct(passed[key][10] / games)} | ${pct(passed[key][20] / games)} | ${pct(clears / games)} |`);
+  console.log(`| ${POLICIES[key].name} | ${show(quantile(ends, 0.1))} | ${show(quantile(ends, 0.5))} | ${show(quantile(ends, 0.9))} | ${pct(passed[key][10] / games)} | ${pct(passed[key][20] / games)} | ${pct(passed[key][30] / games)} | ${pct(passed[key][40] / games)} | ${pct(clears / games)} |`);
 }
 
 console.log(`\n## 등급이 나오는 때 ("조합과 강화" ${games}판)\n`);
@@ -76,10 +82,20 @@ GRADES.forEach((grade, g) => {
   console.log(`| ${grade.name} | ${pct(list.length / games)} | ${list.length ? `${quantile(list, 0.5)}라운드` : '-'} | ${pct(topGrade[g] / games)} |`);
 });
 
+console.log(`\n## 보스 ("조합과 강화" ${games}판)\n`);
+console.log('| 라운드 | 보스 | 체력 | 만난 판 | 그 가운데 처치한 판 |');
+console.log('| ---: | --- | ---: | ---: | ---: |');
+for (let r = 1; r <= TOTAL_ROUNDS; r += 1) {
+  const boss = roundSetup(r).boss;
+  if (!boss) continue;
+  const met = bossMet[r] ?? 0;
+  console.log(`| ${r} | ${boss.name} | ${boss.hp} | ${pct(met / games)} | ${met ? pct(bossDown[r] / met) : '-'} |`);
+}
+
 console.log('\n## 라운드 표\n');
 console.log('| 라운드 | 적 | 체력 | 넘긴 판: 뽑기만 | 넘긴 판: 뽑기와 조합 | 넘긴 판: 조합과 강화 |');
 console.log('| ---: | --- | ---: | ---: | ---: | ---: |');
 for (let r = 1; r <= TOTAL_ROUNDS; r += 1) {
   const s = roundSetup(r);
-  console.log(`| ${r} | ${s.name} | ${s.hp} | ${pct(passed.draw[r] / games)} | ${pct(passed.merge[r] / games)} | ${pct(passed.both[r] / games)} |`);
+  console.log(`| ${r} | ${s.boss ? `${s.name} + 보스 ${s.boss.name}` : s.name} | ${s.hp} | ${pct(passed.draw[r] / games)} | ${pct(passed.merge[r] / games)} | ${pct(passed.both[r] / games)} |`);
 }

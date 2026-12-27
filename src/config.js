@@ -7,11 +7,20 @@ export const LIVES = 5; // 적이 이만큼 길 끝을 통과하면 게임 오�
 export const ENEMIES_PER_ROUND = 20; // 라운드마다 한 줄로 오는 적의 수
 export const FIRST_DRAWS = 5; // 첫 라운드에 뽑을 수 있는 일반 유닛
 export const MERGE_COUNT = 3; // 조합에 드는 유닛 수
+export const TOTAL_ROUNDS = 50; // 마지막 라운드
+export const DRAWS_PER_ROUND = 3; // 라운드가 끝날 때마다 받는 뽑기
+// 라운드가 끝나고 받은 뽑기에서 일반, 레어, 에픽이 나올 확률. 첫 5번은 일반만 나온다. 화면에는 보여 주지 않는다.
+export const DRAW_ODDS = [0.775, 0.2, 0.025];
+export const BOSS_EVERY = 10; // 이 라운드마다 보스가 1마리 더 온다
+export const BOSS_LIVES = 3; // 보스를 놓치면 깎이는 목숨
+export const RUBY_ROUNDS = [25, 45]; // 이 라운드를 막아 내면 루비 1개. 보스를 처치해도 1개를 얻는다
+export const EPIC_DRAW_COST = 1; // 에픽 유닛 뽑기에 드는 루비
+export const EPIC_GRADE = 2;
 
 // ───── 조합 규칙
 // 조합할 수 있는 묶음은 mergeKey 가 같은 유닛들이다. 규칙을 바꾸려면 MERGE_RULE 한 줄만 바꾼다.
 //   'same'   : 똑같은 유닛(45종 가운데 같은 한 종) 3마리. 사용자가 정한 규칙이다
-//   'family' : 같은 등급이고 같은 계열(정령형·짐승형·기계형)인 유닛 3마리
+//   'family' : 같은 등급이고 같은 계열(정령형·동물형·식물형)인 유닛 3마리
 export const MERGE_RULE = 'same';
 
 export function mergeKey(def, rule = MERGE_RULE) {
@@ -19,8 +28,6 @@ export function mergeKey(def, rule = MERGE_RULE) {
 }
 
 // ───── 이 게임에서 정한 규칙
-export const TOTAL_ROUNDS = 30; // 마지막 라운드
-export const DRAWS_PER_ROUND = 6; // 2라운드부터 라운드마다 받는 일반 유닛 뽑기
 export const UPGRADE_STEP = 0.15; // 계열 강화 한 단계가 올리는 공격력 비율
 export const UPGRADE_MAX = 20;
 export const upgradeCost = (level) => 20 + 10 * level; // level 단계에서 다음 단계로 가는 값
