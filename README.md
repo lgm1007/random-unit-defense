@@ -2,7 +2,10 @@
 
 무작위로 뽑은 유닛을 세워 두고, 길을 따라 한 줄로 오는 적을 막는 디펜스 게임입니다. 똑같은 유닛 3마리를 조합하면 다음 등급의 유닛 1마리가 무작위로 나옵니다. 유닛은 45종, 적은 45종에 보스 5종, 라운드는 50개입니다. 유닛과 적의 이름과 그림은 이 게임에서 새로 만들었습니다.
 
-체험 사이트: <https://lgm1007-playground.ourz.workers.dev/playground/random-unit-defense>
+체험 사이트
+
+- 소개와 함께 보기: <https://lgm1007-playground.ourz.workers.dev/playground/random-unit-defense>
+- 게임만 열기: <https://lgm1007-playground.ourz.workers.dev/play/random-unit-defense>
 
 <img src="./docs/demo.gif" width="560" alt="게임 시연. 대기 화면에서 시작을 누르고 뽑기를 다섯 번 눌러 유닛 다섯을 세운다. 라운드를 시작하면 적 스무 마리가 한 줄로 땅 사이의 길을 따라오고 유닛들이 공격한다. 다음 라운드에서 세 번 더 뽑자 똑같은 유닛 3마리가 모이고, 조합을 누른 뒤 그 가운데 하나를 누르자 그 자리에 레어 유닛이 생긴다. 골드로 계열을 강화하고 다시 라운드를 시작한다" />
 
