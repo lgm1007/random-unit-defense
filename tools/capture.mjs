@@ -297,9 +297,9 @@ try {
     await b.open('/index.html?seed=21');
     await b.run(`${API} api.hold(true); api.start(); api.auto(6, 'merge'); api.drawAll(); api.advance(1); const u = api.units.find((v) => v.family === 'spirit') ?? api.units[0]; api.upgrade(u.family); api.upgrade(u.family); api.select(u.uid); api.advance(0.15); document.querySelector('#toast').hidden = true;`);
     await save('upgrade');
-    // 보스 라운드: 조합과 강화를 거친 20라운드. 적 스무 마리 뒤에 보스가 온다
+    // 보스 라운드: 조합과 강화를 거친 20라운드. 보스 1마리만 온다
     await b.open('/index.html?seed=21&round=20');
-    await b.run(`${API} api.hold(true); api.start(); api.prepare('both'); api.select(null); api.advance(1); api.startRound(); api.advance(${process.env.LATE ?? 17}); document.querySelector('#toast').hidden = true;`);
+    await b.run(`${API} api.hold(true); api.start(); api.prepare('both'); api.select(null); api.advance(1); api.startRound(); api.advance(${process.env.LATE ?? 9}); document.querySelector('#toast').hidden = true;`);
     await save('late');
     // 게임 오버
     await b.open('/index.html?seed=21');
@@ -514,6 +514,8 @@ try {
       api.auto(10, 'both');
       check('10라운드에 보스가 있다', api.round === 10 && !!api.boss && api.boss.lives === 3);
       api.startRound();
+      api.advance(3);
+      check('보스 라운드에는 보스 1마리만 온다', api.enemies.length === 1 && api.enemies[0].boss && api.remaining === 1, '적 ' + api.enemies.length + '마리');
       api.finishRound();
       check('보스를 처치하면 루비 1개', api.last.bossKilled === 1 && api.rubies === 1 && !document.querySelector('#btn-epic').disabled);
       const count = api.units.length;

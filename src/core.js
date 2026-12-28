@@ -227,7 +227,7 @@ export function startWave(state, setup = roundSetup(state.round)) {
   return true;
 }
 
-// 보스는 그 라운드의 적이 모두 나온 뒤에 맨 끝에서 온다.
+// 보스 라운드에는 setup.count 가 0 이라 보스만 나온다.
 function spawn(state, events, boss = null) {
   const w = state.wave;
   const s = w.setup;
@@ -236,8 +236,8 @@ function spawn(state, events, boss = null) {
     look: boss ? boss.look : s.look,
     hp: boss ? boss.hp : s.hp,
     maxHp: boss ? boss.hp : s.hp,
-    speed: s.speed,
-    gold: s.gold,
+    speed: boss ? boss.speed : s.speed,
+    gold: boss ? boss.gold : s.gold,
     boss: !!boss,
     cost: boss ? boss.lives : 1, // 길 끝을 통과하면 깎이는 목숨
     dist: 0,

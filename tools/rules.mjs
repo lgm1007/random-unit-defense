@@ -79,9 +79,6 @@ check('등급마다 9종이고 계열마다 3종씩이다', GRADES.every((_, g) 
 
 // 진행
 check(`목숨이 ${LIVES}개다`, LIVES === 5 && core.createGame(1).lives === 5);
-const counts = [];
-for (let r = 1; r <= TOTAL_ROUNDS; r += 1) counts.push(roundSetup(r).count);
-check('라운드마다 적이 20마리 온다', ENEMIES_PER_ROUND === 20 && counts.every((n) => n === 20));
 const setups = Array.from({ length: TOTAL_ROUNDS }, (_, i) => roundSetup(i + 1));
 check('라운드는 50까지 있다', TOTAL_ROUNDS === 50 && roundSetup(50).round === 50 && roundSetup(51).round === 50);
 check('라운드마다 적의 생김새와 이름이 다르다', ENEMIES.length === TOTAL_ROUNDS && new Set(setups.map((s) => s.look)).size === TOTAL_ROUNDS && new Set(setups.map((s) => s.name)).size === TOTAL_ROUNDS);
@@ -89,32 +86,46 @@ check('적은 생김새 말고는 같고 라운드가 오를수록 체력만 늘
 
 // 보스
 const bossRounds = setups.filter((s) => s.boss).map((s) => s.round);
-check('10라운드마다 보스가 1마리 온다', BOSS_EVERY === 10 && bossRounds.join() === '10,20,30,40,50' && BOSSES.length === 5 && new Set(setups.filter((s) => s.boss).map((s) => s.boss.name)).size === 5,
+check('10라운드마다 보스 라운드다', BOSS_EVERY === 10 && bossRounds.join() === '10,20,30,40,50' && BOSSES.length === 5 && new Set(setups.filter((s) => s.boss).map((s) => s.boss.name)).size === 5,
   setups.filter((s) => s.boss).map((s) => `${s.round} ${s.boss.name}`).join(', '));
+check('보스 라운드에는 다른 적이 없고 그 밖의 라운드에는 적이 20마리 온다', ENEMIES_PER_ROUND === 20 && setups.every((s) => s.count === (s.boss ? 0 : ENEMIES_PER_ROUND)));
+check('보스는 다른 적보다 느리고 체력이 많다', setups.filter((s) => s.boss).every((s) => s.boss.speed < s.speed && s.boss.hp > s.hp),
+  `빠르기 ${setups[9].boss.speed.toFixed(2)} / ${setups[9].speed}, 10라운드 체력 ${setups[9].boss.hp} / ${setups[9].hp}`);
+{
+  const g = core.createGame(20);
+  g.round = 10;
+  core.startWave(g);
+  const events = [];
+  for (let i = 0; i < 20000 && g.phase === 'wave'; i += 1) core.step(g, 1 / 3, events);
+  const spawned = events.filter((e) => e.type === 'spawn');
+  check('보스 라운드에는 보스 1마리만 나온다', spawned.length === 1 && spawned[0].boss === true, `나온 적 ${spawned.length}마리`);
+}
 {
   const g = core.createGame(21);
   g.round = 10;
-  core.startWave(g, { ...roundSetup(10), count: 0 }); // 보스만 오게 한다. 유닛은 없다
+  core.startWave(g); // 유닛은 없다
   for (let i = 0; i < 20000 && g.phase === 'wave'; i += 1) core.step(g, 1 / 3);
   check('보스를 놓치면 목숨이 3 깎이고 루비를 얻지 못한다', BOSS_LIVES === 3 && g.lives === LIVES - 3 && g.rubies === 0 && g.phase === 'prep' && g.round === 11 && g.last.bossKilled === 0);
   const k = core.createGame(22);
   while (core.canDraw(k)) core.drawUnit(k);
   k.round = 10;
   const setup = roundSetup(10);
-  core.startWave(k, { ...setup, count: 0, boss: { ...setup.boss, hp: 1 } });
+  const before = k.gold;
+  core.startWave(k, { ...setup, boss: { ...setup.boss, hp: 1 } });
   for (let i = 0; i < 20000 && k.phase === 'wave'; i += 1) core.step(k, 1 / 3);
   check('보스를 처치하면 루비 1개를 얻는다', k.rubies === 1 && k.lives === LIVES && k.last.bossKilled === 1);
+  check('보스를 처치하면 다른 라운드의 적을 모두 처치한 만큼 골드를 받는다', k.gold - before === ENEMIES_PER_ROUND, `골드 +${k.gold - before}`);
 }
 {
   const got = [];
-  for (const r of [24, 25, 26, 44, 45, 46]) {
+  for (const r of [24, 25, 26, 34, 35, 36, 44, 45, 46]) {
     const g = core.createGame(23);
     g.round = r;
     core.startWave(g, { ...roundSetup(r), count: 0, boss: null });
     for (let i = 0; i < 100 && g.phase === 'wave'; i += 1) core.step(g, 1 / 3);
     if (g.rubies) got.push(r);
   }
-  check('25라운드와 45라운드를 막아 내면 루비 1개를 얻는다', RUBY_ROUNDS.join() === '25,45' && got.join() === '25,45');
+  check('25, 35, 45라운드를 막아 내면 루비 1개를 얻는다', RUBY_ROUNDS.join() === '25,35,45' && got.join() === '25,35,45');
 }
 
 const game = core.createGame(42);

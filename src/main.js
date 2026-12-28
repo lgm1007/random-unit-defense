@@ -1,7 +1,7 @@
 // 화면 흐름, 입력, 저장, 바깥 창에 보내는 메시지, 확인용 API.
 import {
   CHANNEL, LIVES, TOTAL_ROUNDS, MERGE_COUNT, UPGRADE_STEP, UPGRADE_MAX, DRAWS_PER_ROUND, FIRST_DRAWS, ENEMIES_PER_ROUND, TICK,
-  BOSS_EVERY, BOSS_LIVES, EPIC_DRAW_COST,
+  BOSS_EVERY, BOSS_LIVES, EPIC_DRAW_COST, RUBY_ROUNDS,
 } from './config.js';
 import { UNITS, UNIT_LIST, GRADES, FAMILIES, TRAIT_NAMES, fmt, familyOf } from './units.js';
 import { roundSetup } from './rounds.js';
@@ -299,17 +299,13 @@ function renderEnemy() {
   const boss = setup.boss;
   const card = $('#enemy-card');
   card.toggleAttribute('data-boss', !!boss);
+  // 보스 라운드에는 보스만 온다.
   put(card,
-    enemyCanvas(setup.look, 64),
+    enemyCanvas(boss ? boss.look : setup.look, 64),
     h('div', {},
-      h('p', { class: 'enemy__name', text: `${g.round}라운드 · ${setup.name}` }),
-      h('p', { class: 'enemy__stat', text: `${ENEMIES_PER_ROUND}마리 · 체력 ${setup.hp}` }),
+      h('p', { class: 'enemy__name', text: boss ? `${g.round}라운드 · 보스 ${boss.name}` : `${g.round}라운드 · ${setup.name}` }),
+      h('p', { class: 'enemy__stat', text: boss ? `1마리 · 체력 ${boss.hp}` : `${setup.count}마리 · 체력 ${setup.hp}` }),
     ),
-    boss ? enemyCanvas(boss.look, 64) : null,
-    boss ? h('div', {},
-      h('p', { class: 'enemy__name', text: `보스 · ${boss.name}` }),
-      h('p', { class: 'enemy__stat', text: `체력 ${boss.hp}` }),
-    ) : null,
   );
 }
 
@@ -380,7 +376,7 @@ function renderDetail() {
     h('ul', { class: 'guide' },
       h('li', { text: `${mergeRuleText()}를 조합하면 다음 등급 1마리가 무작위로 나온다.` }),
       h('li', { text: '적을 처치해 얻은 골드로 계열을 강화한다.' }),
-      h('li', { text: `${BOSS_EVERY}라운드마다 보스가 온다. 처치하면 루비 1개, 놓치면 목숨 −${BOSS_LIVES}.` }),
+      h('li', { text: `${BOSS_EVERY}라운드마다 보스 1마리만 온다. 처치하면 루비 1개, 놓치면 목숨 −${BOSS_LIVES}.` }),
       h('li', { text: '유닛을 누르면 능력과 사거리가 보인다.' }),
     ),
   );
@@ -896,8 +892,8 @@ function startRound() {
   if (!core.startWave(S.game)) return false;
   S.paused = false;
   const setup = roundSetup(S.game.round);
-  toast(setup.boss ? `${S.game.round}라운드 · ${setup.name} · 보스 ${setup.boss.name}` : `${S.game.round}라운드 · ${setup.name}`);
-  say(`${S.game.round}라운드 시작. ${setup.name} ${ENEMIES_PER_ROUND}마리, 체력 ${setup.hp}.${setup.boss ? ` 보스 ${setup.boss.name}, 체력 ${setup.boss.hp}.` : ''}`);
+  toast(setup.boss ? `${S.game.round}라운드 · 보스 ${setup.boss.name}` : `${S.game.round}라운드 · ${setup.name}`);
+  say(setup.boss ? `${S.game.round}라운드 시작. 보스 ${setup.boss.name} 1마리, 체력 ${setup.boss.hp}.` : `${S.game.round}라운드 시작. ${setup.name} ${setup.count}마리, 체력 ${setup.hp}.`);
   renderAll();
   return true;
 }
@@ -936,10 +932,10 @@ function openHelp() {
   openModal('도움말', [
     h('ul', {},
       h('li', { text: `라운드마다 적 ${ENEMIES_PER_ROUND}마리가 한 줄로 길을 따라옵니다. 적을 놓치면 목숨이 1 깎이고, 목숨 ${LIVES}개를 모두 잃으면 게임 오버입니다. 게임 오버가 되면 1라운드부터 다시 합니다.` }),
-      h('li', { text: `${BOSS_EVERY}라운드마다 그 라운드의 적 뒤에 보스가 1마리 옵니다. 보스를 처치하면 루비 1개를 얻고, 놓치면 목숨이 ${BOSS_LIVES} 깎입니다.` }),
+      h('li', { text: `${BOSS_EVERY}라운드마다 다른 적 없이 보스 1마리만 옵니다. 보스는 다른 적보다 느리고 체력이 많습니다. 처치하면 루비 1개를 얻고, 놓치면 목숨이 ${BOSS_LIVES} 깎입니다.` }),
       h('li', { text: '유닛은 네모난 땅 아홉 곳에 섭니다. 바깥 여덟 곳은 6마리, 가운데는 4마리가 설 수 있고 적은 땅 사이의 길로 지나갑니다.' }),
       h('li', { text: `처음에 일반 유닛을 ${FIRST_DRAWS}번 뽑고, 라운드가 끝날 때마다 뽑기를 ${DRAWS_PER_ROUND}번 받습니다. 라운드 뒤에 받은 뽑기에서는 레어나 에픽이 나오기도 합니다. 쓰지 않은 뽑기는 남습니다.` }),
-      h('li', { text: `루비 ${EPIC_DRAW_COST}개로 에픽 유닛 1마리를 무작위로 뽑을 수 있습니다. 루비는 보스를 처치하거나 25라운드, 45라운드를 막아 내면 1개씩 얻습니다.` }),
+      h('li', { text: `루비 ${EPIC_DRAW_COST}개로 에픽 유닛 1마리를 무작위로 뽑을 수 있습니다. 루비는 보스를 처치하거나 ${RUBY_ROUNDS.map((r) => `${r}라운드`).join(', ')}를 막아 내면 1개씩 얻습니다.` }),
       h('li', { text: `"조합"을 누른 뒤 ${mergeRuleText()} 가운데 하나를 누르면 그 자리에 다음 등급 유닛 1마리가 무작위로 나옵니다. 등급은 일반, 레어, 에픽, 유니크, 레전드 순서입니다.` }),
       h('li', { text: `적을 처치하면 골드를 얻고, 골드로 정령형, 동물형, 식물형 가운데 한 계열의 공격력을 ${Math.round(UPGRADE_STEP * 100)}%씩 올립니다.` }),
       h('li', { text: '유닛은 뽑으면 알아서 자리를 잡습니다. 유닛을 누른 뒤 빈 자리를 누르면 옮기고, "자리 옮기기"를 누른 뒤 다른 유닛을 누르면 서로 바뀝니다.' }),
