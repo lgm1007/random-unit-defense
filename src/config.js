@@ -9,8 +9,8 @@ export const FIRST_DRAWS = 5; // 첫 라운드에 뽑을 수 있는 일반 유�
 export const MERGE_COUNT = 3; // 조합에 드는 유닛 수
 export const TOTAL_ROUNDS = 50; // 마지막 라운드
 export const DRAWS_PER_ROUND = 3; // 라운드가 끝날 때마다 받는 뽑기
-// 라운드가 끝나고 받은 뽑기에서 일반, 레어, 에픽이 나올 확률. 첫 5번은 일반만 나온다. 화면에는 보여 주지 않는다.
-export const DRAW_ODDS = [0.775, 0.2, 0.025];
+// 라운드가 끝나고 받은 뽑기에서 일반, 레어, 에픽, 유니크가 나올 확률. 첫 5번은 일반만 나온다. 화면에는 보여 주지 않는다.
+export const DRAW_ODDS = [0.74, 0.2, 0.05, 0.01];
 export const BOSS_EVERY = 10; // 이 라운드마다 보스 라운드다. 다른 적 없이 보스 1마리만 천천히 온다
 export const BOSS_LIVES = 3; // 보스를 놓치면 깎이는 목숨
 export const RUBY_ROUNDS = [25, 35, 45]; // 이 라운드를 막아 내면 루비 1개. 보스를 처치해도 1개를 얻는다

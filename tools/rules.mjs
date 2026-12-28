@@ -168,9 +168,9 @@ check('첫 뽑기는 일반 9종 가운데 무작위다', tally.size === 9 && [.
     g.units = [];
   }
   const share = grades.map((n) => n / 40000);
-  check('라운드 뒤의 뽑기는 일반 77.5%, 레어 20%, 에픽 2.5%로 나온다', DRAW_ODDS.join() === '0.775,0.2,0.025'
-    && Math.abs(share[0] - 0.775) < 0.01 && Math.abs(share[1] - 0.2) < 0.01 && Math.abs(share[2] - 0.025) < 0.004 && share[3] === 0 && share[4] === 0 && kinds.size === 27,
-  `4만 번에 ${share.slice(0, 3).map((v) => `${(v * 100).toFixed(1)}%`).join(', ')}`);
+  check('라운드 뒤의 뽑기는 일반 74%, 레어 20%, 에픽 5%, 유니크 1%로 나온다', DRAW_ODDS.join() === '0.74,0.2,0.05,0.01'
+    && Math.abs(share[0] - 0.74) < 0.01 && Math.abs(share[1] - 0.2) < 0.01 && Math.abs(share[2] - 0.05) < 0.005 && Math.abs(share[3] - 0.01) < 0.003 && share[4] === 0 && kinds.size === 36,
+  `4만 번에 ${share.slice(0, 4).map((v) => `${(v * 100).toFixed(1)}%`).join(', ')}`);
 }
 // 에픽 유닛 뽑기
 {

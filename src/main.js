@@ -875,7 +875,12 @@ function onCell(slot) {
     renderAll();
     return;
   }
-  if (unit) S.selected = S.selected === unit.uid ? null : unit.uid;
+  if (unit && S.selected != null && unit.uid !== S.selected) {
+    // 유닛을 고른 채로 다른 유닛을 누르면 둘의 자리가 바뀐다.
+    core.moveUnit(g, S.selected, slot);
+    S.selected = null;
+    save();
+  } else if (unit) S.selected = S.selected === unit.uid ? null : unit.uid;
   else if (S.selected != null) {
     core.moveUnit(g, S.selected, slot);
     save();
@@ -934,11 +939,11 @@ function openHelp() {
       h('li', { text: `라운드마다 적 ${ENEMIES_PER_ROUND}마리가 한 줄로 길을 따라옵니다. 적을 놓치면 목숨이 1 깎이고, 목숨 ${LIVES}개를 모두 잃으면 게임 오버입니다. 게임 오버가 되면 1라운드부터 다시 합니다.` }),
       h('li', { text: `${BOSS_EVERY}라운드마다 다른 적 없이 보스 1마리만 옵니다. 보스는 다른 적보다 느리고 체력이 많습니다. 처치하면 루비 1개를 얻고, 놓치면 목숨이 ${BOSS_LIVES} 깎입니다.` }),
       h('li', { text: '유닛은 네모난 땅 아홉 곳에 섭니다. 바깥 여덟 곳은 6마리, 가운데는 4마리가 설 수 있고 적은 땅 사이의 길로 지나갑니다.' }),
-      h('li', { text: `처음에 일반 유닛을 ${FIRST_DRAWS}번 뽑고, 라운드가 끝날 때마다 뽑기를 ${DRAWS_PER_ROUND}번 받습니다. 라운드 뒤에 받은 뽑기에서는 레어나 에픽이 나오기도 합니다. 쓰지 않은 뽑기는 남습니다.` }),
+      h('li', { text: `처음에 일반 유닛을 ${FIRST_DRAWS}번 뽑고, 라운드가 끝날 때마다 뽑기를 ${DRAWS_PER_ROUND}번 받습니다. 라운드 뒤에 받은 뽑기에서는 더 높은 등급이 나오기도 합니다. 쓰지 않은 뽑기는 남습니다.` }),
       h('li', { text: `루비 ${EPIC_DRAW_COST}개로 에픽 유닛 1마리를 무작위로 뽑을 수 있습니다. 루비는 보스를 처치하거나 ${RUBY_ROUNDS.map((r) => `${r}라운드`).join(', ')}를 막아 내면 1개씩 얻습니다.` }),
       h('li', { text: `"조합"을 누른 뒤 ${mergeRuleText()} 가운데 하나를 누르면 그 자리에 다음 등급 유닛 1마리가 무작위로 나옵니다. 등급은 일반, 레어, 에픽, 유니크, 레전드 순서입니다.` }),
       h('li', { text: `적을 처치하면 골드를 얻고, 골드로 정령형, 동물형, 식물형 가운데 한 계열의 공격력을 ${Math.round(UPGRADE_STEP * 100)}%씩 올립니다.` }),
-      h('li', { text: '유닛은 뽑으면 알아서 자리를 잡습니다. 유닛을 누른 뒤 빈 자리를 누르면 옮기고, "자리 옮기기"를 누른 뒤 다른 유닛을 누르면 서로 바뀝니다.' }),
+      h('li', { text: '유닛은 뽑으면 알아서 자리를 잡습니다. 유닛을 누른 뒤 빈 자리를 누르면 그 자리로 옮기고, 다른 유닛을 누르면 둘의 자리가 바뀝니다.' }),
       h('li', { text: '키보드: D 뽑기, A 모두 뽑기, E 에픽 뽑기, C 조합, R 라운드 시작, 1·2·3 계열 강화, M 자리 옮기기, P 멈춤, Esc 닫기. 전장 안에서는 방향키로 자리를 옮깁니다.' }),
       h('li', { text: testMode ? '지금은 진행이 저장되지 않습니다.' : '준비 단계의 진행은 이 브라우저에 저장됩니다.' }),
     ),

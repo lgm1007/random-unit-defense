@@ -496,6 +496,14 @@ try {
       free.click();
       check('유닛을 누르고 빈 자리를 누르면 옮겨진다', api.units.find((u) => u.uid === unit.uid).slot === Number(free.dataset.slot));
       api.select(null);
+      const [ua, ub] = api.units;
+      const sa = ua.slot;
+      const sb = ub.slot;
+      click('.cell[data-slot="' + sa + '"]');
+      click('.cell[data-slot="' + sb + '"]');
+      const after = (uid) => api.units.find((u) => u.uid === uid).slot;
+      check('유닛을 누르고 다른 유닛을 누르면 둘의 자리가 바뀐다', after(ua.uid) === sb && after(ub.uid) === sa && api.selected === null);
+      api.select(null);
       click('.cell[data-slot="' + api.units[0].slot + '"]');
       const chosen = api.selected;
       click('[data-key="move"]');

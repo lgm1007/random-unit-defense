@@ -100,7 +100,7 @@ const playing = (state) => state.phase === 'prep' || state.phase === 'wave';
 // ───── 뽑기
 export const canDraw = (state) => playing(state) && state.draws > 0 && state.units.length < SLOTS.length;
 
-// 첫 뽑기는 일반만 나온다. 라운드가 끝나고 받은 뽑기는 DRAW_ODDS 의 확률로 일반, 레어, 에픽이 나온다.
+// 첫 뽑기는 일반만 나온다. 라운드가 끝나고 받은 뽑기는 DRAW_ODDS 의 확률로 일반, 레어, 에픽, 유니크가 나온다.
 export function drawUnit(state) {
   if (!canDraw(state)) return null;
   let grade = 0;
