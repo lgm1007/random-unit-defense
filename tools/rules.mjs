@@ -2,7 +2,7 @@
 // 사용: node tools/rules.mjs
 import {
   LIVES, ENEMIES_PER_ROUND, FIRST_DRAWS, MERGE_COUNT, TOTAL_ROUNDS, PATH_DIRECTIONS, DRAWS_PER_ROUND, LANDS, ROADS,
-  DRAW_ODDS, BOSS_EVERY, BOSS_LIVES, BOSS_GOLD, RUBY_ROUNDS, EPIC_DRAW_COST,
+  DRAW_ODDS, BOSS_EVERY, BOSS_LIVES, BOSS_GOLD, RUBY_REWARDS, EPIC_DRAW_COST,
 } from '../src/config.js';
 import { UNIT_LIST, GRADES, FAMILIES } from '../src/units.js';
 import { SEGMENTS, PATH_LENGTH, pathAt, SLOTS, slotX, slotY, slotLand, neighbors } from '../src/path.js';
@@ -117,15 +117,24 @@ check('보스는 다른 적보다 느리고 체력이 많다', setups.filter((s)
   check('보스를 처치하면 골드 100을 받는다', BOSS_GOLD === 100 && k.gold - before === 100, `골드 +${k.gold - before}`);
 }
 {
-  const got = [];
-  for (const r of [24, 25, 26, 34, 35, 36, 44, 45, 46]) {
+  const got = {};
+  for (let r = 1; r <= TOTAL_ROUNDS; r += 1) {
+    const setup = roundSetup(r);
+    // 유닛 없이 적 없는 라운드를 넘긴 경우와, 보스를 체력 1로 두고 처치한 경우
     const g = core.createGame(23);
+    while (core.canDraw(g)) core.drawUnit(g);
     g.round = r;
-    core.startWave(g, { ...roundSetup(r), count: 0, boss: null });
-    for (let i = 0; i < 100 && g.phase === 'wave'; i += 1) core.step(g, 1 / 3);
-    if (g.rubies) got.push(r);
+    core.startWave(g, setup.boss ? { ...setup, boss: { ...setup.boss, hp: 1 } } : { ...setup, count: 0 });
+    for (let i = 0; i < 20000 && g.phase === 'wave'; i += 1) core.step(g, 1 / 3);
+    if (g.rubies) got[r] = g.rubies;
   }
-  check('25, 35, 45라운드를 막아 내면 루비 1개를 얻는다', RUBY_ROUNDS.join() === '25,35,45' && got.join() === '25,35,45');
+  check('루비는 10, 15, 20라운드에 1개, 25, 30, 35라운드에 2개, 40, 45라운드에 3개를 얻는다',
+    JSON.stringify(got) === JSON.stringify({ 10: 1, 15: 1, 20: 1, 25: 2, 30: 2, 35: 2, 40: 3, 45: 3 }) && JSON.stringify(RUBY_REWARDS) === JSON.stringify(got), JSON.stringify(got));
+  const miss = core.createGame(24);
+  miss.round = 30;
+  core.startWave(miss);
+  for (let i = 0; i < 20000 && miss.phase === 'wave'; i += 1) core.step(miss, 1 / 3);
+  check('보스 라운드에서 보스를 놓치면 그 라운드의 루비를 얻지 못한다', miss.rubies === 0 && miss.round === 31);
 }
 
 const game = core.createGame(42);

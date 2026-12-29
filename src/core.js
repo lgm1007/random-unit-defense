@@ -2,7 +2,7 @@
 // 상태는 숫자와 배열만 든 평범한 객체라서 그대로 저장하고 되살릴 수 있다.
 import {
   LIVES, FIRST_DRAWS, DRAWS_PER_ROUND, DRAW_ODDS, MERGE_COUNT, MERGE_RULE, mergeKey, TOTAL_ROUNDS,
-  UPGRADE_STEP, UPGRADE_MAX, upgradeCost, TICK, RUBY_ROUNDS, EPIC_DRAW_COST, EPIC_GRADE,
+  UPGRADE_STEP, UPGRADE_MAX, upgradeCost, TICK, rubyReward, EPIC_DRAW_COST, EPIC_GRADE,
 } from './config.js';
 import { UNITS, GRADES, FAMILIES, unitsOfGrade } from './units.js';
 import { roundSetup } from './rounds.js';
@@ -373,9 +373,10 @@ function endWave(state, events) {
   state.wave = null;
   state.enemies = [];
   for (const u of state.units) u.cd = 0;
-  if (RUBY_ROUNDS.includes(state.round)) {
-    state.rubies += 1;
-    events?.push({ type: 'ruby', from: 'round', round: state.round, rubies: state.rubies });
+  const ruby = w.setup.boss ? 0 : rubyReward(state.round); // 보스 라운드의 루비는 보스를 처치할 때 받는다
+  if (ruby > 0) {
+    state.rubies += ruby;
+    events?.push({ type: 'ruby', from: 'round', round: state.round, amount: ruby, rubies: state.rubies });
   }
   if (state.round >= TOTAL_ROUNDS) {
     state.phase = 'clear';
@@ -444,8 +445,9 @@ function tick(state, events) {
       events?.push({ type: 'kill', eid: e.eid, x: e.x, y: e.y, gold: e.gold, boss: e.boss, round: state.round });
       if (e.boss) {
         w.bossKilled += 1;
-        state.rubies += 1;
-        events?.push({ type: 'ruby', from: 'boss', round: state.round, rubies: state.rubies });
+        const ruby = rubyReward(state.round);
+        state.rubies += ruby;
+        if (ruby > 0) events?.push({ type: 'ruby', from: 'boss', round: state.round, amount: ruby, rubies: state.rubies });
       }
     } else if (e.dist >= PATH_LENGTH) {
       e.gone = true;

@@ -13,8 +13,10 @@ export const DRAWS_PER_ROUND = 3; // 라운드가 끝날 때마다 받는 뽑기
 export const DRAW_ODDS = [0.74, 0.2, 0.05, 0.01];
 export const BOSS_EVERY = 10; // 이 라운드마다 보스 라운드다. 다른 적 없이 보스 1마리만 천천히 온다
 export const BOSS_LIVES = 3; // 보스를 놓치면 깎이는 목숨
-export const BOSS_GOLD = 100; // 보스를 처치하면 받는 골드. 루비 1개도 함께 받는다
-export const RUBY_ROUNDS = [25, 35, 45]; // 이 라운드를 막아 내면 루비 1개. 보스를 처치해도 1개를 얻는다
+export const BOSS_GOLD = 100; // 보스를 처치하면 받는 골드. 루비도 함께 받는다
+// 라운드 → 받는 루비. 보스 라운드(10, 20, 30, 40)는 보스를 처치해야 받고, 나머지는 그 라운드를 막아 내면 받는다.
+export const RUBY_REWARDS = { 10: 1, 15: 1, 20: 1, 25: 2, 30: 2, 35: 2, 40: 3, 45: 3 };
+export const rubyReward = (round) => RUBY_REWARDS[round] ?? 0;
 export const EPIC_DRAW_COST = 1; // 에픽 유닛 뽑기에 드는 루비
 export const EPIC_GRADE = 2;
 
