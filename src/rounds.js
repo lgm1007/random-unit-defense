@@ -1,7 +1,7 @@
 // 라운드마다 오는 적. 라운드마다 생김새가 다른 적이 오고, 라운드가 오를수록 체력이 늘어난다.
 // 적은 모두 사람이거나 사람이 만든 것이다. 생김새 말고는 모두 같고, 빠르거나 단단한 적 같은 구분은 두지 않는다.
 // 10라운드마다 보스 라운드다. 그 라운드에는 다른 적 없이 보스 1마리만 다른 적보다 천천히 온다.
-import { ENEMIES_PER_ROUND, TOTAL_ROUNDS, BOSS_EVERY, BOSS_LIVES } from './config.js';
+import { ENEMIES_PER_ROUND, TOTAL_ROUNDS, BOSS_EVERY, BOSS_LIVES, BOSS_GOLD } from './config.js';
 import { FOES, BOSSES as BOSS_LIST } from './enemies.js';
 
 // 라운드 순서대로의 적과 보스. 그림은 enemies.js 에 있다. color 는 쓰러질 때의 먼지 색이다.
@@ -33,7 +33,7 @@ function bossOf(round, base) {
     color: BOSSES[index].color,
     hp: Math.round(base * TUNING.bossHp),
     speed: TUNING.speed * TUNING.bossSpeed,
-    gold: ENEMIES_PER_ROUND, // 처치하면 다른 라운드의 적을 모두 처치한 만큼 받는다
+    gold: BOSS_GOLD,
     lives: BOSS_LIVES,
   };
 }

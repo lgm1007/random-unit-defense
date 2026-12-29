@@ -21,7 +21,6 @@ export function createGame(seed = 1, options = {}) {
     gold: 0,
     rubies: 0,
     draws: FIRST_DRAWS,
-    plainDraws: FIRST_DRAWS, // 남은 뽑기 가운데 일반만 나오는 첫 뽑기의 수
     phase: 'prep', // prep(준비) | wave(전투) | over(게임 오버) | clear(끝까지 막음)
     units: [], // { uid, id, slot, cd, haste }
     nextUid: 1,
@@ -100,20 +99,16 @@ const playing = (state) => state.phase === 'prep' || state.phase === 'wave';
 // ───── 뽑기
 export const canDraw = (state) => playing(state) && state.draws > 0 && state.units.length < SLOTS.length;
 
-// 첫 뽑기는 일반만 나온다. 라운드가 끝나고 받은 뽑기는 DRAW_ODDS 의 확률로 일반, 레어, 에픽, 유니크가 나온다.
+// 뽑기는 처음의 것도 라운드가 끝나고 받은 것도 DRAW_ODDS 의 확률로 일반, 레어, 에픽, 유니크가 나온다.
 export function drawUnit(state) {
   if (!canDraw(state)) return null;
   let grade = 0;
-  if (state.plainDraws > 0) {
-    state.plainDraws -= 1;
-  } else {
-    const roll = next(state, 'rngDraw');
-    let sum = 0;
-    for (let g = 0; g < DRAW_ODDS.length; g += 1) {
-      sum += DRAW_ODDS[g];
-      grade = g;
-      if (roll < sum) break;
-    }
+  const roll = next(state, 'rngDraw');
+  let sum = 0;
+  for (let g = 0; g < DRAW_ODDS.length; g += 1) {
+    sum += DRAW_ODDS[g];
+    grade = g;
+    if (roll < sum) break;
   }
   const pool = unitsOfGrade(grade);
   const def = pool[Math.floor(next(state, 'rngDraw') * pool.length)];
@@ -499,7 +494,6 @@ export function snapshot(state) {
     gold: state.gold,
     rubies: state.rubies,
     draws: state.draws,
-    plainDraws: state.plainDraws,
     units: state.units.map((u) => [u.id, u.slot]),
     upgrades: { ...state.upgrades },
     totals: { ...state.totals },
@@ -515,9 +509,8 @@ export function restore(data) {
   const gold = int(data.gold, 0, 1e9);
   const draws = int(data.draws, 0, 1e6);
   const rubies = int(data.rubies, 0, 1e6);
-  const plainDraws = int(data.plainDraws, 0, FIRST_DRAWS);
-  if (round === null || lives === null || gold === null || draws === null || rubies === null || plainDraws === null || !Array.isArray(data.units)) return null;
-  Object.assign(state, { round, lives, gold, draws, rubies, plainDraws: Math.min(plainDraws, draws), rngDraw: data.rngDraw >>> 0, rngFight: data.rngFight >>> 0 });
+  if (round === null || lives === null || gold === null || draws === null || rubies === null || !Array.isArray(data.units)) return null;
+  Object.assign(state, { round, lives, gold, draws, rubies, rngDraw: data.rngDraw >>> 0, rngFight: data.rngFight >>> 0 });
   const used = new Set();
   for (const item of data.units) {
     const [id, slot] = Array.isArray(item) ? item : [];

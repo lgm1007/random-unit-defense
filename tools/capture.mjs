@@ -455,7 +455,7 @@ try {
       click('#btn-wave');
       check('유닛 없이는 라운드를 시작하지 않는다', api.state === 'prep');
       for (let i = 0; i < 5; i += 1) click('#btn-draw');
-      check('뽑기 다섯 번에 일반 유닛 5마리', api.units.length === 5 && api.units.every((u) => u.grade === '일반') && api.draws === 0);
+      check('뽑기 다섯 번에 유닛 5마리', api.units.length === 5 && api.draws === 0);
       check('뽑기가 없으면 단추가 꺼진다', document.querySelector('#btn-draw').disabled);
       click('#btn-wave');
       check('라운드 시작을 누르면 전투', api.state === 'wave');

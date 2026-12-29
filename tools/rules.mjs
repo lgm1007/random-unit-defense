@@ -2,7 +2,7 @@
 // 사용: node tools/rules.mjs
 import {
   LIVES, ENEMIES_PER_ROUND, FIRST_DRAWS, MERGE_COUNT, TOTAL_ROUNDS, PATH_DIRECTIONS, DRAWS_PER_ROUND, LANDS, ROADS,
-  DRAW_ODDS, BOSS_EVERY, BOSS_LIVES, RUBY_ROUNDS, EPIC_DRAW_COST,
+  DRAW_ODDS, BOSS_EVERY, BOSS_LIVES, BOSS_GOLD, RUBY_ROUNDS, EPIC_DRAW_COST,
 } from '../src/config.js';
 import { UNIT_LIST, GRADES, FAMILIES } from '../src/units.js';
 import { SEGMENTS, PATH_LENGTH, pathAt, SLOTS, slotX, slotY, slotLand, neighbors } from '../src/path.js';
@@ -114,7 +114,7 @@ check('보스는 다른 적보다 느리고 체력이 많다', setups.filter((s)
   core.startWave(k, { ...setup, boss: { ...setup.boss, hp: 1 } });
   for (let i = 0; i < 20000 && k.phase === 'wave'; i += 1) core.step(k, 1 / 3);
   check('보스를 처치하면 루비 1개를 얻는다', k.rubies === 1 && k.lives === LIVES && k.last.bossKilled === 1);
-  check('보스를 처치하면 다른 라운드의 적을 모두 처치한 만큼 골드를 받는다', k.gold - before === ENEMIES_PER_ROUND, `골드 +${k.gold - before}`);
+  check('보스를 처치하면 골드 100을 받는다', BOSS_GOLD === 100 && k.gold - before === 100, `골드 +${k.gold - before}`);
 }
 {
   const got = [];
@@ -132,32 +132,34 @@ const game = core.createGame(42);
 check(`첫 라운드에 뽑기가 ${FIRST_DRAWS}번 있다`, FIRST_DRAWS === 5 && game.draws === 5 && game.round === 1);
 const drawn = [];
 while (core.canDraw(game)) drawn.push(core.defOf(core.drawUnit(game)));
-check('첫 라운드에 뽑은 다섯은 모두 일반 등급이다', drawn.length === 5 && drawn.every((d) => d.grade === 0));
+check('첫 라운드에 다섯 번을 뽑는다', drawn.length === 5);
 check('여섯 번째는 뽑을 수 없다', core.drawUnit(game) === null);
 
-// 첫 뽑기는 일반 9종에서 고르게 나온다
+// 같은 등급 안에서는 9종이 고르게 나온다
 const tally = new Map();
 const many = core.createGame(7);
-many.draws = 9000;
-many.plainDraws = 9000;
-for (let i = 0; i < 9000; i += 1) {
+many.draws = 12000;
+for (let i = 0; i < 12000; i += 1) {
   const u = core.drawUnit(many);
-  tally.set(u.id, (tally.get(u.id) ?? 0) + 1);
+  if (core.defOf(u).grade === 0) tally.set(u.id, (tally.get(u.id) ?? 0) + 1);
   many.units = [];
 }
 const spread = [...tally.values()];
-check('첫 뽑기는 일반 9종 가운데 무작위다', tally.size === 9 && [...tally.keys()].every((id) => id.endsWith('-1')) && Math.min(...spread) > 850 && Math.max(...spread) < 1150, `9000번에 ${Math.min(...spread)}~${Math.max(...spread)}번씩`);
+check('일반이 나올 때는 일반 9종 가운데 무작위다', tally.size === 9 && Math.min(...spread) > 880 && Math.max(...spread) < 1090, `12000번 가운데 일반 9종이 ${Math.min(...spread)}~${Math.max(...spread)}번씩`);
 {
-  const g = core.createGame(8);
-  g.draws += DRAWS_PER_ROUND; // 첫 뽑기를 쓰지 않고 한 라운드를 넘긴 셈
-  const first = [];
-  for (let i = 0; i < FIRST_DRAWS; i += 1) first.push(core.defOf(core.drawUnit(g)).grade);
-  check('남겨 둔 첫 뽑기도 일반만 나온다', first.every((v) => v === 0) && g.plainDraws === 0 && g.draws === DRAWS_PER_ROUND);
+  // 판을 새로 시작해 처음 5번만 뽑는 일을 8000판 되풀이한다.
+  const grades = [0, 0, 0, 0, 0];
+  for (let seed = 0; seed < 8000; seed += 1) {
+    const g = core.createGame(90000 + seed);
+    for (let i = 0; i < FIRST_DRAWS; i += 1) grades[core.defOf(core.drawUnit(g)).grade] += 1;
+  }
+  const share = grades.map((n) => n / (8000 * FIRST_DRAWS));
+  check('처음 5번의 뽑기에도 같은 확률이 적용된다', Math.abs(share[0] - 0.74) < 0.01 && Math.abs(share[1] - 0.2) < 0.01 && Math.abs(share[2] - 0.05) < 0.005 && Math.abs(share[3] - 0.01) < 0.003 && share[4] === 0,
+    `8000판의 처음 5번에 ${share.slice(0, 4).map((v) => `${(v * 100).toFixed(1)}%`).join(', ')}`);
 }
-// 라운드가 끝나고 받은 뽑기: 일반 77.5%, 레어 20%, 에픽 2.5%
+// 뽑기 확률
 {
   const g = core.createGame(9);
-  g.plainDraws = 0;
   g.draws = 40000;
   const grades = [0, 0, 0, 0, 0];
   const kinds = new Set();
@@ -168,7 +170,7 @@ check('첫 뽑기는 일반 9종 가운데 무작위다', tally.size === 9 && [.
     g.units = [];
   }
   const share = grades.map((n) => n / 40000);
-  check('라운드 뒤의 뽑기는 일반 74%, 레어 20%, 에픽 5%, 유니크 1%로 나온다', DRAW_ODDS.join() === '0.74,0.2,0.05,0.01'
+  check('뽑기는 일반 74%, 레어 20%, 에픽 5%, 유니크 1%로 나온다', DRAW_ODDS.join() === '0.74,0.2,0.05,0.01'
     && Math.abs(share[0] - 0.74) < 0.01 && Math.abs(share[1] - 0.2) < 0.01 && Math.abs(share[2] - 0.05) < 0.005 && Math.abs(share[3] - 0.01) < 0.003 && share[4] === 0 && kinds.size === 36,
   `4만 번에 ${share.slice(0, 4).map((v) => `${(v * 100).toFixed(1)}%`).join(', ')}`);
 }
@@ -289,7 +291,7 @@ check('같은 씨앗이면 뽑기와 전투 결과가 같다', run(99) === run(9
 // 저장하고 되살리기
 fight.rubies = 2;
 const saved = core.restore(JSON.parse(JSON.stringify(core.snapshot(fight))));
-check('준비 단계의 상태를 저장했다가 되살릴 수 있다', !!saved && saved.rubies === 2 && saved.plainDraws === fight.plainDraws && saved.round === fight.round && saved.gold === fight.gold && saved.units.length === fight.units.length && saved.upgrades[fam] === 1 && saved.rngDraw === fight.rngDraw);
+check('준비 단계의 상태를 저장했다가 되살릴 수 있다', !!saved && saved.rubies === 2 && saved.round === fight.round && saved.gold === fight.gold && saved.units.length === fight.units.length && saved.upgrades[fam] === 1 && saved.rngDraw === fight.rngDraw);
 
 console.log(bad ? `확인할 곳 ${bad}군데` : '모두 정상');
 process.exit(bad ? 1 : 0);
