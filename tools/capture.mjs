@@ -494,7 +494,7 @@ try {
       const free = [...document.querySelectorAll('.cell')].find((el) => el.getAttribute('aria-label').includes('빈 자리'));
       click('.cell[data-slot="' + unit.slot + '"]');
       free.click();
-      check('유닛을 누르고 빈 자리를 누르면 옮겨진다', api.units.find((u) => u.uid === unit.uid).slot === Number(free.dataset.slot));
+      check('유닛을 누르고 빈 자리를 누르면 옮겨지고 선택이 풀린다', api.units.find((u) => u.uid === unit.uid).slot === Number(free.dataset.slot) && api.selected === null);
       api.select(null);
       const [ua, ub] = api.units;
       const sa = ua.slot;
@@ -511,6 +511,9 @@ try {
       check('유닛 정보 안의 단추를 눌러도 선택은 남는다', chosen === api.units[0].uid && api.selected === chosen);
       click('#btn-speed-2');
       check('유닛을 고른 뒤 다른 단추를 누르면 선택이 풀린다', api.selected === null);
+      click('#btn-speed-4');
+      const pressed = (n) => document.querySelector('#btn-speed-' + n).getAttribute('aria-pressed');
+      check('4배를 누르면 4배만 켜진다', pressed(4) === 'true' && pressed(2) === 'false' && pressed(1) === 'false');
       click('#btn-speed-1');
       click('.cell[data-slot="' + api.units[0].slot + '"]');
       click('.up[data-family="spirit"]');

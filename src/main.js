@@ -250,6 +250,7 @@ function renderTop() {
   $('#top-enemies').textContent = g.phase === 'wave' ? `남은 적 ${g.wave.toSpawn + g.wave.bossLeft + g.enemies.length}` : g.phase === 'prep' ? '준비 중' : '';
   $('#btn-speed-1').setAttribute('aria-pressed', String(S.speed === 1));
   $('#btn-speed-2').setAttribute('aria-pressed', String(S.speed === 2));
+  $('#btn-speed-4').setAttribute('aria-pressed', String(S.speed === 4));
   const pause = $('#btn-pause');
   pause.textContent = S.paused ? '계속' : '멈춤';
   pause.setAttribute('aria-pressed', String(S.paused));
@@ -882,7 +883,9 @@ function onCell(slot) {
     save();
   } else if (unit) S.selected = S.selected === unit.uid ? null : unit.uid;
   else if (S.selected != null) {
+    // 빈 자리로 옮기고 나면 선택을 푼다.
     core.moveUnit(g, S.selected, slot);
+    S.selected = null;
     save();
   }
   renderAll();
@@ -904,7 +907,7 @@ function startRound() {
 }
 
 function setSpeed(n) {
-  S.speed = n === 2 ? 2 : 1;
+  S.speed = n === 4 ? 4 : n === 2 ? 2 : 1;
   if (S.game) renderTop();
 }
 
@@ -991,6 +994,7 @@ $('#btn-merge').addEventListener('click', () => setMerge(!S.merge));
 $('#btn-wave').addEventListener('click', startRound);
 $('#btn-speed-1').addEventListener('click', () => setSpeed(1));
 $('#btn-speed-2').addEventListener('click', () => setSpeed(2));
+$('#btn-speed-4').addEventListener('click', () => setSpeed(4));
 $('#btn-pause').addEventListener('click', () => setPaused(!S.paused));
 $('#btn-book').addEventListener('click', () => openBook());
 $('#btn-help').addEventListener('click', openHelp);
