@@ -1,7 +1,7 @@
 // 게임 규칙과 계산. 화면을 전혀 모르고 Node 에서도 그대로 돈다.
 // 상태는 숫자와 배열만 든 평범한 객체라서 그대로 저장하고 되살릴 수 있다.
 import {
-  LIVES, FIRST_DRAWS, DRAWS_PER_ROUND, DRAW_ODDS, MERGE_COUNT, MERGE_RULE, mergeKey, TOTAL_ROUNDS,
+  LIVES, FIRST_DRAWS, DRAWS_PER_ROUND, DRAWS_AFTER_BOSS, DRAW_ODDS, MERGE_COUNT, MERGE_RULE, mergeKey, TOTAL_ROUNDS,
   UPGRADE_STEP, UPGRADE_MAX, upgradeCost, TICK, rubyReward, EPIC_DRAW_COST, EPIC_GRADE,
 } from './config.js';
 import { UNITS, GRADES, FAMILIES, unitsOfGrade } from './units.js';
@@ -373,7 +373,7 @@ function endWave(state, events) {
   state.wave = null;
   state.enemies = [];
   for (const u of state.units) u.cd = 0;
-  const ruby = w.setup.boss ? 0 : rubyReward(state.round); // 보스 라운드의 루비는 보스를 처치할 때 받는다
+  const ruby = rubyReward(state.round);
   if (ruby > 0) {
     state.rubies += ruby;
     events?.push({ type: 'ruby', from: 'round', round: state.round, amount: ruby, rubies: state.rubies });
@@ -384,9 +384,10 @@ function endWave(state, events) {
     return;
   }
   state.round += 1;
-  state.draws += DRAWS_PER_ROUND;
+  const draws = w.setup.boss ? DRAWS_AFTER_BOSS : DRAWS_PER_ROUND;
+  state.draws += draws;
   state.phase = 'prep';
-  events?.push({ type: 'round', round: state.round });
+  events?.push({ type: 'round', round: state.round, draws });
 }
 
 function tick(state, events) {
@@ -445,9 +446,6 @@ function tick(state, events) {
       events?.push({ type: 'kill', eid: e.eid, x: e.x, y: e.y, gold: e.gold, boss: e.boss, round: state.round });
       if (e.boss) {
         w.bossKilled += 1;
-        const ruby = rubyReward(state.round);
-        state.rubies += ruby;
-        if (ruby > 0) events?.push({ type: 'ruby', from: 'boss', round: state.round, amount: ruby, rubies: state.rubies });
       }
     } else if (e.dist >= PATH_LENGTH) {
       e.gone = true;

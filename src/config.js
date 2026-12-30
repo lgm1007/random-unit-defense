@@ -9,13 +9,14 @@ export const FIRST_DRAWS = 5; // 첫 라운드에 받는 뽑기
 export const MERGE_COUNT = 3; // 조합에 드는 유닛 수
 export const TOTAL_ROUNDS = 50; // 마지막 라운드
 export const DRAWS_PER_ROUND = 3; // 라운드가 끝날 때마다 받는 뽑기
+export const DRAWS_AFTER_BOSS = 5; // 보스 라운드가 끝나면 받는 뽑기. 보스를 놓쳐도 받는다
 // 뽑기에서 일반, 레어, 에픽, 유니크가 나올 확률. 처음 5번에도 똑같이 적용한다. 화면에는 보여 주지 않는다.
 export const DRAW_ODDS = [0.74, 0.2, 0.05, 0.01];
 export const BOSS_EVERY = 10; // 이 라운드마다 보스 라운드다. 다른 적 없이 보스 1마리만 천천히 온다
 export const BOSS_LIVES = 3; // 보스를 놓치면 깎이는 목숨
-export const BOSS_GOLD = 100; // 보스를 처치하면 받는 골드. 루비도 함께 받는다
-// 라운드 → 받는 루비. 보스 라운드(10, 20, 30, 40)는 보스를 처치해야 받고, 나머지는 그 라운드를 막아 내면 받는다.
-export const RUBY_REWARDS = { 10: 1, 15: 1, 20: 1, 25: 2, 30: 2, 35: 2, 40: 3, 45: 3 };
+export const BOSS_GOLD = 100; // 보스를 처치하면 받는 골드
+// 라운드 → 그 라운드가 끝나면 받는 루비. 보스 라운드에서 보스를 놓쳐도 게임 오버가 아니면 받는다.
+export const RUBY_REWARDS = { 10: 1, 15: 1, 20: 2, 25: 2, 30: 3, 35: 3, 40: 4, 45: 4 };
 export const rubyReward = (round) => RUBY_REWARDS[round] ?? 0;
 export const EPIC_DRAW_COST = 1; // 에픽 유닛 뽑기에 드는 루비
 export const EPIC_GRADE = 2;

@@ -1,7 +1,7 @@
 // 사용자가 정한 규칙이 계산 코드에서 지켜지는지 Node 에서 확인한다.
 // 사용: node tools/rules.mjs
 import {
-  LIVES, ENEMIES_PER_ROUND, FIRST_DRAWS, MERGE_COUNT, TOTAL_ROUNDS, PATH_DIRECTIONS, DRAWS_PER_ROUND, LANDS, ROADS,
+  LIVES, ENEMIES_PER_ROUND, FIRST_DRAWS, MERGE_COUNT, TOTAL_ROUNDS, PATH_DIRECTIONS, DRAWS_PER_ROUND, DRAWS_AFTER_BOSS, LANDS, ROADS,
   DRAW_ODDS, BOSS_EVERY, BOSS_LIVES, BOSS_GOLD, RUBY_REWARDS, EPIC_DRAW_COST,
 } from '../src/config.js';
 import { UNIT_LIST, GRADES, FAMILIES } from '../src/units.js';
@@ -114,7 +114,8 @@ check('보스는 다른 적보다 느리고 체력이 많다', setups.filter((s)
   g.round = 10;
   core.startWave(g); // 유닛은 없다
   for (let i = 0; i < 20000 && g.phase === 'wave'; i += 1) core.step(g, 1 / 3);
-  check('보스를 놓치면 목숨이 3 깎이고 루비를 얻지 못한다', BOSS_LIVES === 3 && g.lives === LIVES - 3 && g.rubies === 0 && g.phase === 'prep' && g.round === 11 && g.last.bossKilled === 0);
+  check('보스를 놓치면 목숨이 3 깎인다', BOSS_LIVES === 3 && g.lives === LIVES - 3 && g.phase === 'prep' && g.round === 11 && g.last.bossKilled === 0);
+  check('보스를 놓쳐도 그 라운드의 루비와 뽑기 5번을 받고 골드 100은 받지 못한다', g.rubies === 1 && g.draws === FIRST_DRAWS + DRAWS_AFTER_BOSS && g.gold === 0, `루비 ${g.rubies}, 뽑기 +${g.draws - FIRST_DRAWS}, 골드 ${g.gold}`);
   const k = core.createGame(22);
   while (core.canDraw(k)) core.drawUnit(k);
   k.round = 10;
@@ -122,7 +123,7 @@ check('보스는 다른 적보다 느리고 체력이 많다', setups.filter((s)
   const before = k.gold;
   core.startWave(k, { ...setup, boss: { ...setup.boss, hp: 1 } });
   for (let i = 0; i < 20000 && k.phase === 'wave'; i += 1) core.step(k, 1 / 3);
-  check('보스를 처치하면 루비 1개를 얻는다', k.rubies === 1 && k.lives === LIVES && k.last.bossKilled === 1);
+  check('보스를 처치해도 루비와 뽑기는 놓쳤을 때와 같다', k.rubies === 1 && k.draws === DRAWS_AFTER_BOSS && k.lives === LIVES && k.last.bossKilled === 1);
   check('보스를 처치하면 골드 100을 받는다', BOSS_GOLD === 100 && k.gold - before === 100, `골드 +${k.gold - before}`);
 }
 {
@@ -137,13 +138,19 @@ check('보스는 다른 적보다 느리고 체력이 많다', setups.filter((s)
     for (let i = 0; i < 20000 && g.phase === 'wave'; i += 1) core.step(g, 1 / 3);
     if (g.rubies) got[r] = g.rubies;
   }
-  check('루비는 10, 15, 20라운드에 1개, 25, 30, 35라운드에 2개, 40, 45라운드에 3개를 얻는다',
-    JSON.stringify(got) === JSON.stringify({ 10: 1, 15: 1, 20: 1, 25: 2, 30: 2, 35: 2, 40: 3, 45: 3 }) && JSON.stringify(RUBY_REWARDS) === JSON.stringify(got), JSON.stringify(got));
-  const miss = core.createGame(24);
-  miss.round = 30;
-  core.startWave(miss);
-  for (let i = 0; i < 20000 && miss.phase === 'wave'; i += 1) core.step(miss, 1 / 3);
-  check('보스 라운드에서 보스를 놓치면 그 라운드의 루비를 얻지 못한다', miss.rubies === 0 && miss.round === 31);
+  check('루비는 10, 15라운드에 1개, 20, 25라운드에 2개, 30, 35라운드에 3개, 40, 45라운드에 4개를 얻는다',
+    JSON.stringify(got) === JSON.stringify({ 10: 1, 15: 1, 20: 2, 25: 2, 30: 3, 35: 3, 40: 4, 45: 4 }) && JSON.stringify(RUBY_REWARDS) === JSON.stringify(got), JSON.stringify(got));
+  const extra = [];
+  for (let r = 1; r < TOTAL_ROUNDS; r += 1) {
+    const g = core.createGame(25);
+    while (core.canDraw(g)) core.drawUnit(g);
+    g.round = r;
+    const setup = roundSetup(r);
+    core.startWave(g, setup.boss ? { ...setup, boss: { ...setup.boss, hp: 1 } } : { ...setup, count: 0 });
+    for (let i = 0; i < 20000 && g.phase === 'wave'; i += 1) core.step(g, 1 / 3);
+    if (g.draws !== DRAWS_PER_ROUND) extra.push(`${r}:${g.draws}`);
+  }
+  check('10, 20, 30, 40라운드 뒤에는 뽑기를 5번 받고 그 밖에는 3번 받는다', DRAWS_AFTER_BOSS === 5 && extra.join() === '10:5,20:5,30:5,40:5', extra.join());
 }
 
 const game = core.createGame(42);

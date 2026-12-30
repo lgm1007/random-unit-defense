@@ -521,14 +521,15 @@ try {
       key('r');
       check('R 키로 라운드 시작', api.state === 'wave');
       api.finishRound();
-      // 10라운드의 보스를 처치하면 루비를 얻고, 루비로 에픽 유닛을 뽑는다.
+      // 10라운드를 넘기면 루비를 얻고, 루비로 에픽 유닛을 뽑는다.
       api.auto(10, 'both');
       check('10라운드에 보스가 있다', api.round === 10 && !!api.boss && api.boss.lives === 3);
+      const drawsBefore = api.draws;
       api.startRound();
       api.advance(3);
       check('보스 라운드에는 보스 1마리만 온다', api.enemies.length === 1 && api.enemies[0].boss && api.remaining === 1, '적 ' + api.enemies.length + '마리');
       api.finishRound();
-      check('보스를 처치하면 루비 1개', api.last.bossKilled === 1 && api.rubies === 1 && !document.querySelector('#btn-epic').disabled);
+      check('10라운드를 넘기면 루비 1개와 뽑기 5번', api.last.bossKilled === 1 && api.rubies === 1 && api.draws - drawsBefore === 5 && !document.querySelector('#btn-epic').disabled);
       const count = api.units.length;
       click('#btn-epic');
       const epic = api.units[api.units.length - 1];

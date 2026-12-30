@@ -1,6 +1,6 @@
 // 화면 흐름, 입력, 저장, 바깥 창에 보내는 메시지, 확인용 API.
 import {
-  CHANNEL, LIVES, TOTAL_ROUNDS, MERGE_COUNT, UPGRADE_STEP, UPGRADE_MAX, DRAWS_PER_ROUND, FIRST_DRAWS, ENEMIES_PER_ROUND, TICK,
+  CHANNEL, LIVES, TOTAL_ROUNDS, MERGE_COUNT, UPGRADE_STEP, UPGRADE_MAX, DRAWS_PER_ROUND, DRAWS_AFTER_BOSS, FIRST_DRAWS, ENEMIES_PER_ROUND, TICK,
   BOSS_EVERY, BOSS_LIVES, BOSS_GOLD, EPIC_DRAW_COST, RUBY_REWARDS,
 } from './config.js';
 import { UNITS, UNIT_LIST, GRADES, FAMILIES, TRAIT_NAMES, LINE_LABELS, gradeRow, fmt, familyOf } from './units.js';
@@ -377,7 +377,7 @@ function renderDetail() {
     h('ul', { class: 'guide' },
       h('li', { text: `${mergeRuleText()}를 조합하면 다음 등급 1마리가 무작위로 나온다.` }),
       h('li', { text: '적을 처치해 얻은 골드로 계열을 강화한다.' }),
-      h('li', { text: `${BOSS_EVERY}라운드마다 보스 1마리만 온다. 처치하면 루비와 골드 ${BOSS_GOLD}, 놓치면 목숨 −${BOSS_LIVES}.` }),
+      h('li', { text: `${BOSS_EVERY}라운드마다 보스 1마리만 온다. 처치하면 골드 ${BOSS_GOLD}, 놓치면 목숨 −${BOSS_LIVES}.` }),
       h('li', { text: '유닛을 누르면 능력과 사거리가 보인다.' }),
     ),
   );
@@ -573,12 +573,10 @@ function handle(events) {
       hud = true;
       const setup = roundSetup(ev.round); // 처리할 때는 이미 다음 라운드일 수 있다
       if (!reduced) addEffect({ type: 'puff', x: ev.x, y: ev.y, color: ev.boss ? setup.boss.color : setup.color, size: ev.boss ? 1.8 : 1, dur: ev.boss ? 0.5 : 0.35 });
+      if (ev.boss) say(`보스를 처치했습니다. 골드 ${BOSS_GOLD}을 얻었습니다.`);
     } else if (ev.type === 'ruby') {
       hud = true;
-      if (ev.from === 'boss') {
-        toast(`보스를 처치했습니다 · 루비 +${ev.amount} · 골드 +${BOSS_GOLD}`);
-        say(`보스를 처치했습니다. 골드 ${BOSS_GOLD}을 얻었습니다. 루비 ${ev.rubies}개.`);
-      } else roundRuby = ev.amount;
+      roundRuby = ev.amount;
     } else if (ev.type === 'leak') {
       hud = true;
       addEffect({ type: 'leak', dur: 0.6 });
@@ -609,8 +607,8 @@ function onTurn(ev, roundRuby = 0) {
   S.paused = false;
   if (ev.type === 'round') {
     const last = g.last;
-    const gain = `뽑기 +${DRAWS_PER_ROUND}${roundRuby ? ` · 루비 +${roundRuby}` : ''}`;
-    const text = last.leaked ? `${last.round}라운드에서 ${last.leaked}마리를 놓쳤습니다 · ${gain}` : `${last.round}라운드를 막았습니다 · ${gain}`;
+    const gain = `${last.bossKilled ? `골드 +${BOSS_GOLD} · ` : ''}뽑기 +${ev.draws}${roundRuby ? ` · 루비 +${roundRuby}` : ''}`;
+    const text = last.bossKilled ? `보스를 처치했습니다 · ${gain}` : last.leaked ? `${last.round}라운드에서 ${last.leaked}마리를 놓쳤습니다 · ${gain}` : `${last.round}라운드를 막았습니다 · ${gain}`;
     toast(text);
     say(`${text}. ${g.round}라운드 준비.`);
     post('change', g.round);
@@ -940,10 +938,10 @@ function openHelp() {
   openModal('도움말', [
     h('ul', {},
       h('li', { text: `라운드마다 적 ${ENEMIES_PER_ROUND}마리가 한 줄로 길을 따라옵니다. 적을 놓치면 목숨이 1 깎이고, 목숨 ${LIVES}개를 모두 잃으면 게임 오버입니다. 게임 오버가 되면 1라운드부터 다시 합니다.` }),
-      h('li', { text: `${BOSS_EVERY}라운드마다 다른 적 없이 보스 1마리만 옵니다. 보스는 다른 적보다 느리고 체력이 많습니다. 처치하면 루비와 골드 ${BOSS_GOLD}을 얻고, 놓치면 목숨이 ${BOSS_LIVES} 깎입니다.` }),
+      h('li', { text: `${BOSS_EVERY}라운드마다 다른 적 없이 보스 1마리만 옵니다. 보스는 다른 적보다 느리고 체력이 많습니다. 처치하면 골드 ${BOSS_GOLD}을 얻고, 놓치면 목숨이 ${BOSS_LIVES} 깎입니다.` }),
       h('li', { text: '유닛은 네모난 땅 아홉 곳에 섭니다. 바깥 여덟 곳은 6마리, 가운데는 4마리가 설 수 있고 적은 땅 사이의 길로 지나갑니다.' }),
-      h('li', { text: `처음에 ${FIRST_DRAWS}번을 뽑고, 라운드가 끝날 때마다 뽑기를 ${DRAWS_PER_ROUND}번 받습니다. 일반이 가장 많이 나오고 더 높은 등급이 나오기도 합니다. 쓰지 않은 뽑기는 남습니다.` }),
-      h('li', { text: `루비 ${EPIC_DRAW_COST}개로 에픽 유닛 1마리를 무작위로 뽑을 수 있습니다. 루비는 10라운드부터 5라운드마다 ${Math.min(...Object.values(RUBY_REWARDS))}~${Math.max(...Object.values(RUBY_REWARDS))}개를 얻고, 보스 라운드에서는 보스를 처치해야 얻습니다.` }),
+      h('li', { text: `처음에 ${FIRST_DRAWS}번을 뽑고, 라운드가 끝날 때마다 뽑기를 ${DRAWS_PER_ROUND}번, 보스 라운드 뒤에는 ${DRAWS_AFTER_BOSS}번 받습니다. 일반이 가장 많이 나오고 더 높은 등급이 나오기도 합니다. 쓰지 않은 뽑기는 남습니다.` }),
+      h('li', { text: `루비 ${EPIC_DRAW_COST}개로 에픽 유닛 1마리를 무작위로 뽑을 수 있습니다. 루비는 10라운드부터 5라운드마다 그 라운드가 끝나면 ${Math.min(...Object.values(RUBY_REWARDS))}~${Math.max(...Object.values(RUBY_REWARDS))}개를 얻습니다.` }),
       h('li', { text: `"조합"을 누른 뒤 ${mergeRuleText()} 가운데 하나를 누르면 그 자리에 다음 등급 유닛 1마리가 무작위로 나옵니다. 등급은 일반, 레어, 에픽, 유니크, 레전드 순서입니다.` }),
       h('li', { text: `적을 처치하면 골드를 얻고, 골드로 정령형, 동물형, 식물형 가운데 한 계열의 공격력을 ${Math.round(UPGRADE_STEP * 100)}%씩 올립니다.` }),
       h('li', { text: '유닛은 뽑으면 알아서 자리를 잡습니다. 유닛을 누른 뒤 빈 자리를 누르면 그 자리로 옮기고, 다른 유닛을 누르면 둘의 자리가 바뀝니다.' }),
