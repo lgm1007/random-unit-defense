@@ -178,9 +178,9 @@ const TITLE_UNITS = [
   ['storm-5', 24], ['flame-3', 25], ['horn-4', 26], ['storm-3', 27],
   ['thorn-1', 7], ['frost-2', 9], ['seed-2', 10], ['venom-2', 11],
   ['frost-4', 20], ['horn-1', 21], ['flame-1', 22], ['claw-1', 23],
-  ['claw-3', 28], ['storm-1', 29], ['seed-1', 31],
-  ['claw-2', 40], ['thorn-3', 41], ['bloom-1', 42], ['frost-1', 44],
-  ['claw-2', 34], ['venom-2', 35], ['flame-2', 36],
+  ['venom-3', 28], ['storm-1', 29], ['seed-1', 31],
+  ['horn-2', 40], ['thorn-3', 41], ['bloom-1', 42], ['frost-1', 44],
+  ['horn-2', 34], ['venom-2', 35], ['flame-2', 36],
   ['horn-3', 5], ['bloom-3', 2], ['venom-1', 46], ['thorn-2', 15],
 ];
 
@@ -1111,7 +1111,7 @@ if (urlRound !== null && urlRound > 1) {
   while (S.game.phase === 'prep' && S.game.round < urlRound) playRound(S.game, 'both');
   if (S.game.phase !== 'prep') S.ended = S.game.phase;
 }
-$('#title-row').replaceChildren(...['flame-1', 'claw-2', 'thorn-3', 'frost-4', 'storm-5'].map((id) => unitCanvas(id, 84)));
+$('#title-row').replaceChildren(...['flame-1', 'horn-2', 'thorn-3', 'frost-4', 'storm-5'].map((id) => unitCanvas(id, 84)));
 layout();
 post('ready', S.game ? S.game.round : 1);
 

@@ -81,7 +81,9 @@ check('유닛이 모두 36종이고 이름이 겹치지 않는다', UNIT_LIST.le
     GRADES.every((_, g) => UNIT_LIST.filter((u) => u.grade === g).length === per[g] * 3 && FAMILIES.every((f) => UNIT_LIST.filter((u) => u.grade === g && u.family === f.id).length === per[g])),
     GRADES.map((gr, g) => `${gr.name} ${UNIT_LIST.filter((u) => u.grade === g).length}종`).join(', '));
   const lines = [...new Set(UNIT_LIST.map((u) => u.line))];
-  check('갈래 아홉 가지가 저마다 네 등급에 있다', lines.length === 9 && lines.every((l) => UNIT_LIST.filter((u) => u.line === l).length === 4));
+  const count = (l) => UNIT_LIST.filter((u) => u.line === l).length;
+  check('동물형은 레어, 에픽, 유니크에 발톱 갈래가 없다', count('claw') === 2 && UNIT_LIST.filter((u) => u.line === 'claw').map((u) => u.grade).join() === '0,4' && count('venom') === 5 && count('horn') === 5);
+  check('정령형과 식물형의 갈래는 저마다 네 등급에 있다', lines.length === 9 && ['flame', 'frost', 'storm', 'thorn', 'seed', 'bloom'].every((l) => count(l) === 4));
 }
 
 // 진행
@@ -244,7 +246,7 @@ check('조합한 유닛은 고른 유닛이 서 있던 자리에 선다', made.s
 const results = new Set();
 for (let seed = 1; seed <= 300; seed += 1) {
   const g = core.createGame(seed);
-  for (const id of ['claw-2', 'claw-2', 'claw-2']) {
+  for (const id of ['horn-2', 'horn-2', 'horn-2']) {
     g.units.push({ uid: g.nextUid, id, slot: core.freeSlots(g)[0], cd: 0, haste: 0 });
     g.nextUid += 1;
   }

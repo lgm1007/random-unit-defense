@@ -1,6 +1,7 @@
 // 유닛 36종. 일반과 레전드는 9종(계열마다 세 갈래), 레어, 에픽, 유니크는 6종(계열마다 두 갈래)이다.
 // 한 갈래는 같은 특성을 등급이 오를수록 세게 쓴다(불씨 → 도깨비불 → 불기둥 → 태양의 화신).
-// 갈래마다 skip 에 적은 등급 하나에는 유닛이 없다. 레어는 번개·뿔·향기, 에픽은 서리·독니·씨앗, 유니크는 불꽃·발톱·가시가 빠진다.
+// 갈래의 skip 에 적은 등급에는 유닛이 없다. 정령형과 식물형은 갈래마다 한 등급씩 비고(레어는 번개·향기, 에픽은 서리·씨앗, 유니크는 불꽃·가시),
+// 동물형은 발톱 갈래가 레어, 에픽, 유니크에서 모두 빠진다.
 // 계열은 정령형, 동물형, 식물형이다.
 
 // 등급. power 는 일반 등급 하나를 1로 본 세기다. 세 마리를 조합하면 3이 아니라 3.6이 되므로 조합할수록 이득이다.
@@ -43,17 +44,17 @@ const LINES = [
   {
     key: 'claw', family: 'beast', label: '발톱', kind: 'crit', share: 0.75, interval: 0.7, range: 1.6,
     names: ['들고양이', '살쾡이', '늑대', '표범', '백호'],
-    chance: [0.25, 0.28, 0.31, 0.35, 0.4], times: 2.5, skip: 3,
+    chance: [0.25, 0.28, 0.31, 0.35, 0.4], times: 2.5, skip: [1, 2, 3],
   },
   {
     key: 'venom', family: 'beast', label: '독니', kind: 'poison', share: 0.3, interval: 1.2, range: 1.9,
     names: ['풀개구리', '독두꺼비', '방울뱀', '전갈', '독룡'],
-    poison: 0.5, duration: 3, skip: 2,
+    poison: 0.5, duration: 3,
   },
   {
     key: 'horn', family: 'beast', label: '뿔', kind: 'stun', share: 1.0, interval: 1.5, range: 1.6,
     names: ['산양', '멧돼지', '들소', '코뿔소', '매머드'],
-    chance: [0.2, 0.22, 0.25, 0.28, 0.35], duration: [0.6, 0.7, 0.8, 0.9, 1.1], skip: 1,
+    chance: [0.2, 0.22, 0.25, 0.28, 0.35], duration: [0.6, 0.7, 0.8, 0.9, 1.1],
   },
   {
     key: 'thorn', family: 'plant', label: '가시', kind: 'pierce', share: 0.68, interval: 2.0, range: 3.6,
@@ -110,7 +111,7 @@ function build() {
   const list = [];
   GRADES.forEach((grade, g) => {
     for (const line of LINES) {
-      if (line.skip === g) continue; // 이 등급에는 이 갈래의 유닛이 없다
+      if ([line.skip].flat().includes(g)) continue; // 이 등급에는 이 갈래의 유닛이 없다
       const dps = BASE_DPS * grade.power;
       const interval = Math.round(line.interval * QUICKER[g] * 100) / 100;
       const raw = dps * line.share * interval;
