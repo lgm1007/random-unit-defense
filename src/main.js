@@ -3,7 +3,7 @@ import {
   CHANNEL, LIVES, TOTAL_ROUNDS, MERGE_COUNT, UPGRADE_STEP, UPGRADE_MAX, DRAWS_PER_ROUND, FIRST_DRAWS, ENEMIES_PER_ROUND, TICK,
   BOSS_EVERY, BOSS_LIVES, BOSS_GOLD, EPIC_DRAW_COST, RUBY_REWARDS,
 } from './config.js';
-import { UNITS, UNIT_LIST, GRADES, FAMILIES, TRAIT_NAMES, fmt, familyOf } from './units.js';
+import { UNITS, UNIT_LIST, GRADES, FAMILIES, TRAIT_NAMES, LINE_LABELS, gradeRow, fmt, familyOf } from './units.js';
 import { roundSetup } from './rounds.js';
 import * as core from './core.js';
 import { SLOTS, slotX, slotY, slotPlace, slotLand, bySlotOrder, pathAt } from './path.js';
@@ -175,13 +175,13 @@ function layout() {
 // ───── 대기 화면의 배경: 전장의 한 장면을 틀에 꽉 차게 그린다
 // [유닛, 자리 번호]. 자리 번호는 땅마다 6개씩(가운데는 4개) 이어진다.
 const TITLE_UNITS = [
-  ['storm-5', 24], ['flame-3', 25], ['claw-4', 26], ['seed-3', 27],
-  ['thorn-1', 7], ['frost-2', 9], ['bloom-2', 10], ['venom-2', 11],
+  ['storm-5', 24], ['flame-3', 25], ['horn-4', 26], ['storm-3', 27],
+  ['thorn-1', 7], ['frost-2', 9], ['seed-2', 10], ['venom-2', 11],
   ['frost-4', 20], ['horn-1', 21], ['flame-1', 22], ['claw-1', 23],
-  ['venom-3', 28], ['storm-1', 29], ['seed-1', 31],
-  ['horn-2', 40], ['thorn-3', 41], ['bloom-1', 42], ['frost-1', 44],
-  ['claw-2', 34], ['storm-2', 35], ['flame-2', 36],
-  ['horn-3', 5], ['seed-2', 2], ['venom-1', 46], ['thorn-2', 15],
+  ['claw-3', 28], ['storm-1', 29], ['seed-1', 31],
+  ['claw-2', 40], ['thorn-3', 41], ['bloom-1', 42], ['frost-1', 44],
+  ['claw-2', 34], ['venom-2', 35], ['flame-2', 36],
+  ['horn-3', 5], ['bloom-3', 2], ['venom-1', 46], ['thorn-2', 15],
 ];
 
 function titleScene() {
@@ -400,8 +400,8 @@ function renderRoster() {
   const cells = [h('span', {}), ...FAMILIES.map((f) => h('span', { class: 'roster__family', style: { color: f.color }, text: f.name }))];
   for (const gi of grades) {
     cells.push(h('span', { class: 'roster__grade', style: { color: GRADES[gi].color }, text: GRADES[gi].name }));
-    for (const u of UNIT_LIST.filter((v) => v.grade === gi)) {
-      const n = counts.get(u.id) ?? 0;
+    for (const u of gradeRow(gi)) {
+      const n = u ? counts.get(u.id) ?? 0 : 0;
       if (!n) {
         cells.push(h('span', { class: 'roster__none' }));
         continue;
@@ -963,18 +963,21 @@ function openBook(startId) {
     for (const [key, el] of buttons) el.setAttribute('aria-pressed', String(key === id));
     put(side, unitBlock(def, 56), unitStats(def), traitLine(def), h('p', { class: 'note', text: `${familyName(def.family)}: ${familyOf(def.family).note}.` }));
   };
-  const lines = UNIT_LIST.filter((u) => u.grade === 0);
-  const grid = h('div', { class: 'book__grid' }, h('span', {}), lines.map((u) => h('span', { class: 'book__head', text: u.lineName })));
+  const grid = h('div', { class: 'book__grid' }, h('span', {}), LINE_LABELS.map((label) => h('span', { class: 'book__head', text: label })));
   GRADES.forEach((grade, g) => {
     grid.append(h('span', { class: 'book__grade', style: { color: grade.color }, text: grade.name }));
-    for (const u of UNIT_LIST.filter((v) => v.grade === g)) {
+    for (const u of gradeRow(g)) {
+      if (!u) {
+        grid.append(h('span', {})); // 이 등급에는 없는 갈래
+        continue;
+      }
       const btn = h('button', { type: 'button', class: 'book__unit', 'aria-label': unitLabel(u), 'aria-pressed': 'false', onclick: () => show(u.id) }, unitCanvas(u.id, 52));
       buttons.set(u.id, btn);
       grid.append(btn);
     }
   });
   show(current);
-  openModal('도감 · 유닛 45종', [h('div', { class: 'book' }, grid, side)], [h('button', { type: 'button', class: 'btn btn--primary', onclick: closeModal }, '닫기')], true);
+  openModal(`도감 · 유닛 ${UNIT_LIST.length}종`, [h('div', { class: 'book' }, grid, side)], [h('button', { type: 'button', class: 'btn btn--primary', onclick: closeModal }, '닫기')], true);
 }
 
 function askReset() {
@@ -1108,7 +1111,7 @@ if (urlRound !== null && urlRound > 1) {
   while (S.game.phase === 'prep' && S.game.round < urlRound) playRound(S.game, 'both');
   if (S.game.phase !== 'prep') S.ended = S.game.phase;
 }
-$('#title-row').replaceChildren(...['flame-1', 'claw-2', 'seed-3', 'frost-4', 'storm-5'].map((id) => unitCanvas(id, 84)));
+$('#title-row').replaceChildren(...['flame-1', 'claw-2', 'thorn-3', 'frost-4', 'storm-5'].map((id) => unitCanvas(id, 84)));
 layout();
 post('ready', S.game ? S.game.round : 1);
 

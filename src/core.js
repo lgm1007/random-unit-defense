@@ -516,7 +516,8 @@ export function restore(data) {
   const used = new Set();
   for (const item of data.units) {
     const [id, slot] = Array.isArray(item) ? item : [];
-    if (!UNITS[id] || !isSlot(slot) || used.has(slot)) return null;
+    if (!UNITS[id]) continue; // 지금은 없는 유닛(예전 저장)은 빼고 되살린다
+    if (!isSlot(slot) || used.has(slot)) return null;
     used.add(slot);
     state.units.push({ uid: state.nextUid, id, slot, cd: 0, haste: 0 });
     state.nextUid += 1;

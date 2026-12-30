@@ -1,5 +1,6 @@
-// 유닛 45종. 등급 다섯 단계 × 계열 셋 × 계열마다 세 갈래.
-// 한 갈래는 같은 특성을 등급이 오를수록 세게 쓴다(불씨 → 도깨비불 → 불기둥 → 용암 정령 → 태양의 화신).
+// 유닛 36종. 일반과 레전드는 9종(계열마다 세 갈래), 레어, 에픽, 유니크는 6종(계열마다 두 갈래)이다.
+// 한 갈래는 같은 특성을 등급이 오를수록 세게 쓴다(불씨 → 도깨비불 → 불기둥 → 태양의 화신).
+// 갈래마다 skip 에 적은 등급 하나에는 유닛이 없다. 레어는 번개·뿔·향기, 에픽은 서리·독니·씨앗, 유니크는 불꽃·발톱·가시가 빠진다.
 // 계열은 정령형, 동물형, 식물형이다.
 
 // 등급. power 는 일반 등급 하나를 1로 본 세기다. 세 마리를 조합하면 3이 아니라 3.6이 되므로 조합할수록 이득이다.
@@ -27,46 +28,46 @@ const LINES = [
   {
     key: 'flame', family: 'spirit', label: '불꽃', kind: 'splash', share: 0.5, interval: 1.3, range: 2.3,
     names: ['불씨', '도깨비불', '불기둥', '용암 정령', '태양의 화신'],
-    radius: [1.25, 1.35, 1.5, 1.7, 2.0], ratio: 0.6,
+    radius: [1.25, 1.35, 1.5, 1.7, 2.0], ratio: 0.6, skip: 3,
   },
   {
     key: 'frost', family: 'spirit', label: '서리', kind: 'slow', share: 0.45, interval: 1.0, range: 2.3,
     names: ['이슬', '서리꽃', '눈보라', '빙하 파수꾼', '겨울 군주'],
-    slow: [0.3, 0.34, 0.38, 0.42, 0.5], duration: 2, radius: [1.3, 1.4, 1.5, 1.7, 2.0],
+    slow: [0.3, 0.34, 0.38, 0.42, 0.5], duration: 2, radius: [1.3, 1.4, 1.5, 1.7, 2.0], skip: 2,
   },
   {
     key: 'storm', family: 'spirit', label: '번개', kind: 'chain', share: 0.42, interval: 1.1, range: 2.5,
     names: ['정전기', '번갯불', '뇌운', '폭풍 술사', '천둥의 왕'],
-    jumps: [2, 2, 3, 3, 5], falloff: 0.7, reach: 1.8,
+    jumps: [2, 2, 3, 3, 5], falloff: 0.7, reach: 1.8, skip: 1,
   },
   {
     key: 'claw', family: 'beast', label: '발톱', kind: 'crit', share: 0.75, interval: 0.7, range: 1.6,
     names: ['들고양이', '살쾡이', '늑대', '표범', '백호'],
-    chance: [0.25, 0.28, 0.31, 0.35, 0.4], times: 2.5,
+    chance: [0.25, 0.28, 0.31, 0.35, 0.4], times: 2.5, skip: 3,
   },
   {
     key: 'venom', family: 'beast', label: '독니', kind: 'poison', share: 0.3, interval: 1.2, range: 1.9,
     names: ['풀개구리', '독두꺼비', '방울뱀', '전갈', '독룡'],
-    poison: 0.5, duration: 3,
+    poison: 0.5, duration: 3, skip: 2,
   },
   {
     key: 'horn', family: 'beast', label: '뿔', kind: 'stun', share: 1.0, interval: 1.5, range: 1.6,
     names: ['산양', '멧돼지', '들소', '코뿔소', '매머드'],
-    chance: [0.2, 0.22, 0.25, 0.28, 0.35], duration: [0.6, 0.7, 0.8, 0.9, 1.1],
+    chance: [0.2, 0.22, 0.25, 0.28, 0.35], duration: [0.6, 0.7, 0.8, 0.9, 1.1], skip: 1,
   },
   {
     key: 'thorn', family: 'plant', label: '가시', kind: 'pierce', share: 0.68, interval: 2.0, range: 3.6,
     names: ['엉겅퀴', '선인장', '장미', '가시덩굴', '가시 거목'],
-    width: 0.4,
+    width: 0.4, skip: 3,
   },
   {
     key: 'seed', family: 'plant', label: '씨앗', kind: 'rapid', share: 0.85, interval: 0.22, range: 2.8,
-    names: ['완두', '옥수수', '해바라기', '석류나무', '세계수'],
+    names: ['완두', '옥수수', '해바라기', '석류나무', '세계수'], skip: 2,
   },
   {
     key: 'bloom', family: 'plant', label: '향기', kind: 'aura', share: 0.3, interval: 1.0, range: 2.6,
     names: ['민들레', '라벤더', '백합', '연꽃', '벚나무'],
-    haste: [0.15, 0.18, 0.22, 0.28, 0.36],
+    haste: [0.15, 0.18, 0.22, 0.28, 0.36], skip: 1,
   },
 ];
 
@@ -109,6 +110,7 @@ function build() {
   const list = [];
   GRADES.forEach((grade, g) => {
     for (const line of LINES) {
+      if (line.skip === g) continue; // 이 등급에는 이 갈래의 유닛이 없다
       const dps = BASE_DPS * grade.power;
       const interval = Math.round(line.interval * QUICKER[g] * 100) / 100;
       const raw = dps * line.share * interval;
@@ -143,6 +145,9 @@ function build() {
 export const UNIT_LIST = build();
 export const UNITS = Object.fromEntries(UNIT_LIST.map((u) => [u.id, u]));
 export const LINE_KEYS = LINES.map((l) => l.key);
+export const LINE_LABELS = LINES.map((l) => l.label);
+// 등급 g 의 유닛을 갈래 순서대로. 그 등급에 없는 갈래는 null 이다(표를 그릴 때 쓴다).
+export const gradeRow = (g) => LINE_KEYS.map((key) => UNITS[`${key}-${g + 1}`] ?? null);
 export const unitsOfGrade = (g) => UNIT_LIST.filter((u) => u.grade === g);
 export const familyOf = (id) => FAMILIES.find((f) => f.id === id);
 export const familyIndex = (id) => FAMILIES.findIndex((f) => f.id === id);

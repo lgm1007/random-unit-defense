@@ -74,8 +74,15 @@ check('길의 구간이 서로 겹치거나 가로지르지 않는다', clean, `
 // 유닛
 check('등급이 일반, 레어, 에픽, 유니크, 레전드 다섯 단계다', GRADES.map((g) => g.name).join() === '일반,레어,에픽,유니크,레전드');
 check('계열이 정령형, 동물형, 식물형 세 가지다', FAMILIES.map((f) => f.name).join() === '정령형,동물형,식물형');
-check('유닛이 모두 45종이고 이름이 겹치지 않는다', UNIT_LIST.length === 45 && new Set(UNIT_LIST.map((u) => u.name)).size === 45 && new Set(UNIT_LIST.map((u) => u.id)).size === 45);
-check('등급마다 9종이고 계열마다 3종씩이다', GRADES.every((_, g) => UNIT_LIST.filter((u) => u.grade === g).length === 9 && FAMILIES.every((f) => UNIT_LIST.filter((u) => u.grade === g && u.family === f.id).length === 3)));
+check('유닛이 모두 36종이고 이름이 겹치지 않는다', UNIT_LIST.length === 36 && new Set(UNIT_LIST.map((u) => u.name)).size === 36 && new Set(UNIT_LIST.map((u) => u.id)).size === 36);
+{
+  const per = [3, 2, 2, 2, 3]; // 등급별로 계열마다 있는 종 수
+  check('일반과 레전드는 9종(계열마다 3종), 레어, 에픽, 유니크는 6종(계열마다 2종)이다',
+    GRADES.every((_, g) => UNIT_LIST.filter((u) => u.grade === g).length === per[g] * 3 && FAMILIES.every((f) => UNIT_LIST.filter((u) => u.grade === g && u.family === f.id).length === per[g])),
+    GRADES.map((gr, g) => `${gr.name} ${UNIT_LIST.filter((u) => u.grade === g).length}종`).join(', '));
+  const lines = [...new Set(UNIT_LIST.map((u) => u.line))];
+  check('갈래 아홉 가지가 저마다 네 등급에 있다', lines.length === 9 && lines.every((l) => UNIT_LIST.filter((u) => u.line === l).length === 4));
+}
 
 // 진행
 check(`목숨이 ${LIVES}개다`, LIVES === 5 && core.createGame(1).lives === 5);
@@ -180,7 +187,7 @@ check('일반이 나올 때는 일반 9종 가운데 무작위다', tally.size =
   }
   const share = grades.map((n) => n / 40000);
   check('뽑기는 일반 74%, 레어 20%, 에픽 5%, 유니크 1%로 나온다', DRAW_ODDS.join() === '0.74,0.2,0.05,0.01'
-    && Math.abs(share[0] - 0.74) < 0.01 && Math.abs(share[1] - 0.2) < 0.01 && Math.abs(share[2] - 0.05) < 0.005 && Math.abs(share[3] - 0.01) < 0.003 && share[4] === 0 && kinds.size === 36,
+    && Math.abs(share[0] - 0.74) < 0.01 && Math.abs(share[1] - 0.2) < 0.01 && Math.abs(share[2] - 0.05) < 0.005 && Math.abs(share[3] - 0.01) < 0.003 && share[4] === 0 && kinds.size === 27,
   `4만 번에 ${share.slice(0, 4).map((v) => `${(v * 100).toFixed(1)}%`).join(', ')}`);
 }
 // 에픽 유닛 뽑기
@@ -196,7 +203,7 @@ check('일반이 나올 때는 일반 9종 가운데 무작위다', tally.size =
     e.rubies = 1;
     seen.add(core.drawEpic(e).id);
   }
-  check('에픽 유닛 뽑기는 에픽 9종 가운데 무작위다', seen.size === 9 && [...seen].every((id) => id.endsWith('-3')));
+  check('에픽 유닛 뽑기는 에픽 6종 가운데 무작위다', seen.size === 6 && [...seen].every((id) => id.endsWith('-3')));
 }
 
 // 조합: 똑같은 유닛 3마리
@@ -233,7 +240,7 @@ check('조합한 유닛은 고른 유닛이 서 있던 자리에 선다', made.s
   check('똑같은 유닛이 3마리가 안 되면 조합되지 않는다', core.mergeMates(g, g.units[0].uid) === null && core.mergeAt(g, g.units[0].uid) === null);
 }
 
-// 조합 결과는 다음 등급 9종 가운데 무작위다
+// 조합 결과는 다음 등급의 유닛 가운데 무작위다
 const results = new Set();
 for (let seed = 1; seed <= 300; seed += 1) {
   const g = core.createGame(seed);
@@ -243,7 +250,7 @@ for (let seed = 1; seed <= 300; seed += 1) {
   }
   results.add(core.mergeUnits(g, g.units.map((u) => u.uid)).id);
 }
-check('조합 결과는 다음 등급 9종 가운데 무작위다', results.size === 9 && [...results].every((id) => id.endsWith('-3')), `씨앗 300개에서 ${results.size}종`);
+check('레어 3마리의 조합 결과는 에픽 6종 가운데 무작위다', results.size === 6 && [...results].every((id) => id.endsWith('-3')), `씨앗 300개에서 ${results.size}종`);
 
 const top = core.createGame(5);
 for (const id of ['flame-5', 'flame-5', 'flame-5']) {

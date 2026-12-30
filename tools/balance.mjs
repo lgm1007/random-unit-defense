@@ -48,7 +48,7 @@ function capacity(state, round) {
 }
 
 const grades = process.argv.slice(2).map(Number).filter((n) => n >= 0 && n <= 4);
-for (const g of grades.length ? grades : [0, 2, 4]) {
+for (const g of grades.length ? grades : [0, 4]) { // 일반과 레전드에만 아홉 갈래가 모두 있다
   const units = UNIT_LIST.filter((u) => u.grade === g);
   const rows = units.map((u) => ({ u, cap: capacity(board(Array(6).fill(u.id)), 1) }));
   const mean = rows.reduce((sum, r) => sum + r.cap, 0) / rows.length;
@@ -58,6 +58,7 @@ for (const g of grades.length ? grades : [0, 2, 4]) {
   // 혼자서는 약하고 남을 돕는 갈래: 다른 갈래 여섯 가운데 하나를 이 유닛으로 바꿨을 때의 비율
   for (const key of ['bloom', 'frost', 'horn']) {
     const helper = units.find((u) => u.line === key);
+    if (!helper) continue; // 이 등급에는 없는 갈래
     const gains = [];
     for (const u of units) {
       if (u.line === key) continue;
